@@ -28,6 +28,17 @@ def _words(text: str) -> list[str]:
     return [w for w in re.findall(r"[a-z0-9]+", text.lower()) if len(w) > 2 and w not in _STOP]
 
 
+def summary(tool: Any, limit: int = 80) -> str:
+    """Primeira frase da descricao, cortada: so um resumo para o modelo escolher pelo significado (nao julga nada)."""
+    first = re.split(r"(?<=[.!?])\s", " ".join((tool.description or "").split()), maxsplit=1)[0]
+    return first if len(first) <= limit else first[: limit - 1].rsplit(" ", 1)[0] + "…"
+
+
+def index_of(tools: list[Any]) -> str:
+    """Indice de todas as ferramentas fora do nucleo, uma por linha: nome e resumo."""
+    return "\n".join(f"{t.name}: {summary(t)}" for t in sorted(tools, key=lambda t: t.name))
+
+
 def rank(query: str, tools: list[Any], limit: int = 6) -> list[Any]:
     """Nome exato primeiro; depois pontua palavras da busca no nome (peso 4) e na descricao (peso 1)."""
     wanted = [n.strip() for n in query.replace("select:", "").split(",") if n.strip()]
@@ -52,9 +63,11 @@ def install(mcp: Any) -> None:
         """FIND AND LOAD ACCESSIBILITY TOOLS. Only a few tools are listed at start to keep things fast; this finds the others by what you want to do
         (e.g. "contrast", "nvda speech", "create report xlsx", "verify code", "tab order", "crawl site") or by exact names ("a11y_dossier,a11y_act").
         Returns each match with its description and input schema and ACTIVATES it: it appears in the tool list from now on. If your client does not refresh the
-        list, call the tool through a11y_call(name, arguments) with the schema returned here."""
+        list, call the tool through a11y_call(name, arguments) with the schema returned here. The search is only a shortcut: the INDEX below lists every other tool,
+        so choose by meaning from it and ask for the exact names; an empty or unmatched query returns the whole index.
+        """
         everything = [t for t in await mcp.list_tools() if t.name not in CORE]
-        found = rank(query, everything, max(1, min(limit, 12)))
+        found = rank(query, everything, max(1, min(limit, 12))) if query.strip() else []
         fresh = [t.name for t in found if t.name not in _ACTIVE]
         _ACTIVE.update(t.name for t in found)
         if fresh:
@@ -66,7 +79,8 @@ def install(mcp: Any) -> None:
             "ativadas": [t.name for t in found],
             "ferramentas": [{"name": t.name, "description": (t.description or "")[:1200], "input_schema": t.inputSchema} for t in found],
             "total_disponivel": len(everything),
-            "dica": "Nada encontrado? Tente outra palavra (em ingles ou portugues) ou liste por nome." if not found else "Chame direto, ou por a11y_call(name, arguments).",
+            "dica": "Chame direto, ou por a11y_call(name, arguments)." if found else "Nada ativado: escolha pelo significado no indice e peca pelo nome exato (ex.: \"a11y_dossier,a11y_act\").",
+            **({} if found else {"indice": index_of(everything)}),
         }, ensure_ascii=False)
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=True))
@@ -83,6 +97,11 @@ def install(mcp: Any) -> None:
         parts = [getattr(item, "text", None) for item in (content if isinstance(content, (list, tuple)) else [content])]
         return "\n".join(p for p in parts if p) or json.dumps(result, ensure_ascii=False, default=str)
 
+    # o indice vai na descricao da propria busca: o modelo ve todas as ferramentas, por nome, sem depender de acertar uma palavra
+    finder = mcp._tool_manager.get_tool("a11y_find_tools")
+    if finder is not None:
+        others = [t for t in mcp._tool_manager.list_tools() if t.name not in CORE]
+        finder.description = f"{finder.description}\nINDEX (name: what it does):\n{index_of(others)}"
     if not enabled():
         return
     full_list = mcp.list_tools

@@ -49,3 +49,36 @@ def test_lazy_mode_can_be_turned_off(monkeypatch, value):
 
     monkeypatch.setenv("A11Y_MCP_LAZY_TOOLS", value)
     assert lazy_tools.enabled() is False
+
+
+async def test_find_tools_description_indexes_every_tool_and_unmatched_query_returns_the_index():
+    from accessibility_mcp.a11y import lazy_tools
+    from accessibility_mcp.server import mcp
+
+    everything = await mcp.list_tools()
+    finder = next(t for t in everything if t.name == "a11y_find_tools")
+    others = [t.name for t in everything if t.name not in lazy_tools.CORE]
+    assert all(f"\n{name}: " in finder.description for name in others)
+    # nada casou por palavra: o modelo recebe o indice inteiro e escolhe pelo significado, em vez de ficar sem resposta
+    result = json.loads(await _call_find(mcp, "xyzzy qwxzk"))
+    assert result["ativadas"] == [] and all(f"{name}: " in result["indice"] for name in others)
+
+
+async def _call_find(mcp, query):
+    from types import SimpleNamespace
+
+    async def _no_notify():
+        return None
+
+    ctx = SimpleNamespace(session=SimpleNamespace(send_tool_list_changed=_no_notify))
+    return await mcp._tool_manager.get_tool("a11y_find_tools").fn(query=query, ctx=ctx)
+
+
+async def test_documentation_mentions_every_registered_tool():
+    from accessibility_mcp.server import mcp
+
+    names = [t.name for t in await mcp.list_tools()]
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    instructions = mcp.instructions or ""
+    assert [n for n in names if n not in readme] == []
+    assert [n for n in names if n not in instructions and not n.startswith("a11y_nvda_app")] == [], "ferramenta fora das instrucoes do servidor"

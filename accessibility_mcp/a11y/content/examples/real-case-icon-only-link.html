@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Real case: icon-only link (bad and good)</title>
+  <style>
+    .icon-menu-home { display: inline-block; width: 20px; height: 17px; background: #06c; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <!-- Real case. Source: Deque University "Mars Commuter" demo, main navigation (https://dequeuniversity.com/demo/mars/), read 2026-12-02. Short excerpt, rewritten for teaching.
+       What was measured: the link has no accessible name (axe link-name, 2.4.4 and 4.1.2). The real NVDA says only "clickable" for it on the first Tab stop.
+       A CSS sprite (a background image) draws the picture, so the page has no text (a glyph put in by CSS content would become the name, which hides this defect) for a screen reader or for a voice-control user to say.
+       Probes: a11y_audit (link-name), a11y_dossier (name), a11y_nvda_speech (what is spoken). -->
+
+  <nav>
+    <section id="ruim">
+      <h2>Bad</h2>
+      <a class="link" href="#home"><i class="icon-menu-home"></i></a>
+    </section>
+
+    <section id="bom">
+      <h2>Good</h2>
+      <!-- Keep the icon for the eyes, hide it from the tree, and give the link a name in text (the name also works for voice control). -->
+      <a class="link" href="#home"><i class="icon-menu-home" aria-hidden="true"></i><span class="sr-only">Home</span></a>
+    </section>
+  </nav>
+</body>
+</html>

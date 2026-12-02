@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Real case: navigation images as links (bad and good)</title>
+</head>
+<body>
+  <!-- Real case. Source: W3C WAI "Before and After Demonstration", inaccessible home page (https://www.w3.org/WAI/demos/bad/before/home.html), read 2026-12-02;
+       the accessible twin is the "after" page. Short excerpt, rewritten for teaching.
+       What was measured on the real page (Chromium + real NVDA in a VM):
+       - tree name of the link: empty. Real NVDA says "nav home, unlabeled graphic, link" (it falls back to the image name attribute).
+       - Tab finds 14 stops on the bad page against 57 on the good one, because onfocus="blur();" throws the focus away (WCAG 2.1.1, 2.4.7).
+       - javascript: in href makes the link a script, not a destination (no open in new tab, no URL for the screen reader).
+       Probes: a11y_probe tab_walk (stops), a11y_dossier (name), a11y_inspect (listeners and attributes). -->
+
+  <section id="ruim">
+    <h2>Bad</h2>
+    <a href="javascript:location.href='home.html';" onfocus="blur();"><img name="nav_home" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="88" height="27"></a>
+  </section>
+
+  <section id="bom">
+    <h2>Good</h2>
+    <!-- A real href, no focus handler, and a text alternative that says where the link goes. -->
+    <a href="home.html"><img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="Home" width="88" height="27"></a>
+  </section>
+</body>
+</html>

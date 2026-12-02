@@ -6,6 +6,7 @@ conjunto (axe + mapa da pagina + dossie + sondas de comportamento) e confere que
 
 O gabarito e' de quem escreveu a mutacao: a bancada mede contra defeitos plantados, nao contra todos os defeitos possiveis de um site real.
 Uso: `python -m accessibility_mcp.a11y.bench facts [--only sem_alt,sem_lang] [--json saida.json]`.
+Modo `real`: sites reais com a verdade do relatorio do W3C (`evals/sites_reais.json`); precisa de rede, nao roda na integracao continua.
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ from . import audit, wcag
 from .session import SESSION, Session
 
 BASE_PATH = Path(__file__).resolve().parents[2] / "evals" / "boa.html"
+SITES_PATH = BASE_PATH.with_name("sites_reais.json")
 Detector = Callable[[Session], Awaitable[bool]]
 
 
@@ -251,6 +253,60 @@ async def run_facts(only: set[str] | None = None) -> dict[str, Any]:
     }
 
 
+# ----------------------------------------------------------------------------- modo real (sites reais, precisa de rede)
+def load_sites() -> dict[str, Any]:
+    return dict(json.loads(SITES_PATH.read_text(encoding="utf-8")))
+
+
+def criteria_from_facts(axe_raw: dict[str, Any], page_map: dict[str, Any]) -> set[str]:
+    """Criterios que os FATOS apontam, por mapeamento objetivo (tag WCAG do axe e fatos do mapa da pagina), sem julgamento.
+    Links sem texto ficam de fora de proposito: o nome de um link de imagem vem do alt, e o axe (link-name) ja cobre o caso."""
+    out = {c for v in axe_raw["violations"] for t in v["wcag_tags"] if (c := wcag.from_axe_tag(t))}
+    doc = page_map["document"]
+    if not doc.get("lang"):
+        out.add("3.1.1")
+    if not (doc.get("title") or "").strip():
+        out.add("2.4.2")
+    if page_map["forms"]["fields_without_any_name"] > 0:
+        out |= {"3.3.2", "4.1.2"}
+    if any(i["tag"] == "img" and i["alt"] is None for i in page_map["images"]["items"]):
+        out.add("1.1.1")
+    return out
+
+
+def score_site(truth: dict[str, str], exposed: set[str]) -> dict[str, Any]:
+    """Compara os criterios apontados com o relatorio oficial (Fail ou Pass por criterio). Criterio fora do relatorio (por exemplo do WCAG 2.2) nao conta."""
+    fails = {c for c, r in truth.items() if r == "Fail"}
+    passes = {c for c, r in truth.items() if r == "Pass"}
+    found = fails & exposed
+    return {
+        "fail_total": len(fails), "found": sorted(found), "missed": sorted(fails - exposed), "false_alarms": sorted(passes & exposed),
+        "outside_report": sorted(exposed - set(truth)), "recall": round(len(found) / len(fails), 2) if fails else None,
+    }
+
+
+async def run_real() -> dict[str, Any]:
+    sites = load_sites()
+    rows: list[dict[str, Any]] = []
+    for site in sites["verdade"]:
+        axe_raw = await audit.run_axe(site["url"], None, "AA")
+        await SESSION.open(site["url"], None)
+        try:
+            page_map = (await SESSION.page_map())["main"]
+        finally:
+            await SESSION.close()
+        rows.append({"site": site["nome"], **score_site(site["criterios"], criteria_from_facts(axe_raw, page_map))})
+    drift: list[dict[str, Any]] = []
+    for obs in sites["observacoes"]:
+        now = sorted({v["id"] for v in (await audit.run_axe(obs["url"], None, "AA"))["violations"]})
+        drift.append({"site": obs["nome"], "observado_em": obs["observado_em"], "igual": now == sorted(obs["axe_regras"]),
+                      "novas": sorted(set(now) - set(obs["axe_regras"])), "sumiram": sorted(set(obs["axe_regras"]) - set(now))})
+    return {
+        "rows": rows, "observacoes": drift,
+        "note": "recall so contra o relatorio do W3C (uma pagina ruim), e 'observacoes' mostra mudanca, nao verdade; amostra pequena, nao e a taxa de acerto em sites em geral",
+    }
+
+
 def _print(report: dict[str, Any]) -> None:
     print(json.dumps(report["summary"], ensure_ascii=False, indent=1))
     for r in report["rows"]:
@@ -259,13 +315,17 @@ def _print(report: dict[str, Any]) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m accessibility_mcp.a11y.bench", description=(__doc__ or "").split(chr(10))[0])
-    ap.add_argument("mode", choices=["facts"])
+    ap.add_argument("mode", choices=["facts", "real"])
     ap.add_argument("--only", default="", help="nomes de mutacoes separados por virgula")
     ap.add_argument("--json", default="", help="grava o relatorio neste arquivo")
     args = ap.parse_args(argv)
     only = {x.strip() for x in args.only.split(",") if x.strip()} or None
-    report = asyncio.run(run_facts(only))
-    _print(report)
+    if args.mode == "real":
+        report = asyncio.run(run_real())
+        print(json.dumps(report, ensure_ascii=False, indent=1))
+    else:
+        report = asyncio.run(run_facts(only))
+        _print(report)
     if args.json:
         Path(args.json).write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
     return 0

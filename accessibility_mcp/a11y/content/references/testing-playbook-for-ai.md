@@ -116,9 +116,11 @@ You MAY NOT claim from this server alone:
 Sites: the W3C "Before and After" demo (inaccessible and accessible home pages), Deque Mars, GOV.UK, WebAIM, Portuguese Wikipedia. Ground truth for the
 inaccessible W3C page is its own report, which fails 19 A/AA criteria. Tools run: `a11y_check_page`, `a11y_audit` (axe), `a11y_page_map`, `a11y_stress`, `a11y_tab_order`.
 
-- What the facts exposed on the inaccessible W3C page: 7 of the 19 failing criteria (1.1.1 images without alt, 1.3.1 only as a hint (ten tables with zero header cells that the real NVDA ignores as layout tables, so that fact alone is not a user-facing failure), 1.4.3 contrast,
-  2.4.4 links without a name, 3.1.1 no lang, 3.3.2 and 4.1.2 a select without a name). The other 12 (1.3.2, 1.4.1, 1.4.5, 2.1.1, 2.4.1, 2.4.2, 2.4.6, 2.4.7, 3.2.1, 3.2.2, 3.2.4, 4.1.1)
-  came out of no fact in this round: they need you to judge with probes, or have no measure. Fourteen Tab stops against 57 on the accessible twin is a hint about 2.1.1, not proof.
+- What the facts exposed on the inaccessible W3C page, measured by `python -m accessibility_mcp.a11y.bench real` against the W3C report (19 failing A/AA criteria): 6 of 19, recall 0.32 (1.1.1 images without alt, 1.4.3 contrast,
+  2.4.4 links without a name, 3.1.1 no lang, 3.3.2 and 4.1.2 a select without a name), with no false alarm on the failing report's 19 passing criteria nor on the accessible twin (all 38 pass). The other 13 (1.3.1, 1.3.2, 1.4.1, 1.4.5, 2.1.1,
+  2.4.1, 2.4.2, 2.4.6, 2.4.7, 3.2.1, 3.2.2, 3.2.4, 4.1.1) came out of no fact: they need you to judge with probes and `a11y_inspect`, or have no measure. 1.3.1 stays out on purpose: ten tables with zero header cells are layout tables the real NVDA ignores.
+  Fourteen Tab stops against 57 on the accessible twin is a hint about 2.1.1, not proof; reading the code (a11y_inspect) is what exposed 2.1.1, 2.4.7 and 3.2.2 here.
+- Four real cases are in the examples as bad and good pairs, each measured by a test: `real-case-nav-image-links`, `real-case-select-navigates-on-change`, `real-case-icon-only-link`, `real-case-image-link-names`. Fetch them with `a11y_get_example` before writing a finding about the same pattern.
 - No false alarm on the pages that should be clean: axe reported zero violations on GOV.UK and WebAIM, and on the accessible W3C twin only `target-size` (a WCAG 2.2 criterion the 2.0 demo never claimed).
 - Numbers that look like findings and are not:
   - `reading_order_inverted_pairs` does not separate good from bad (374 on the inaccessible page, 295 on the accessible one, 559 on GOV.UK, 19904 on Wikipedia). Never cite it alone.

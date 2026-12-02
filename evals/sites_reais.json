@@ -1,0 +1,139 @@
+{
+ "_nota": "Bancada de sites reais. Os dois primeiros tem verdade conhecida: o relatorio oficial de conformidade do W3C (WCAG 2.0, niveis A e AA), lido em 2026-12-02, com cada criterio como Fail ou Pass. Os outros sao observacoes datadas (regras do axe vistas naquele dia), NAO verdade: servem para ver se algo mudou, nunca para medir recall. Sites mudam; a pagina de teste do W3C e' estatica.",
+ "verdade": [
+  {
+   "nome": "w3c_ruim",
+   "url": "https://www.w3.org/WAI/demos/bad/before/home.html",
+   "relatorio": "https://www.w3.org/WAI/demos/bad/before/reports/home.html",
+   "lido_em": "2026-12-02",
+   "criterios": {
+    "1.1.1": "Fail",
+    "1.2.1": "Pass",
+    "1.2.2": "Pass",
+    "1.2.3": "Pass",
+    "1.2.4": "Pass",
+    "1.2.5": "Pass",
+    "1.3.1": "Fail",
+    "1.3.2": "Fail",
+    "1.3.3": "Pass",
+    "1.4.1": "Fail",
+    "1.4.2": "Pass",
+    "1.4.3": "Fail",
+    "1.4.4": "Pass",
+    "1.4.5": "Fail",
+    "2.1.1": "Fail",
+    "2.1.2": "Pass",
+    "2.2.1": "Pass",
+    "2.2.2": "Pass",
+    "2.3.1": "Pass",
+    "2.4.1": "Fail",
+    "2.4.2": "Fail",
+    "2.4.3": "Pass",
+    "2.4.4": "Fail",
+    "2.4.5": "Pass",
+    "2.4.6": "Fail",
+    "2.4.7": "Fail",
+    "3.1.1": "Fail",
+    "3.1.2": "Pass",
+    "3.2.1": "Fail",
+    "3.2.2": "Fail",
+    "3.2.3": "Pass",
+    "3.2.4": "Fail",
+    "3.3.1": "Pass",
+    "3.3.2": "Fail",
+    "3.3.3": "Pass",
+    "3.3.4": "Pass",
+    "4.1.1": "Fail",
+    "4.1.2": "Fail"
+   }
+  },
+  {
+   "nome": "w3c_bom",
+   "url": "https://www.w3.org/WAI/demos/bad/after/home.html",
+   "relatorio": "https://www.w3.org/WAI/demos/bad/after/reports/home.html",
+   "lido_em": "2026-12-02",
+   "criterios": {
+    "1.1.1": "Pass",
+    "1.2.1": "Pass",
+    "1.2.2": "Pass",
+    "1.2.3": "Pass",
+    "1.2.4": "Pass",
+    "1.2.5": "Pass",
+    "1.3.1": "Pass",
+    "1.3.2": "Pass",
+    "1.3.3": "Pass",
+    "1.4.1": "Pass",
+    "1.4.2": "Pass",
+    "1.4.3": "Pass",
+    "1.4.4": "Pass",
+    "1.4.5": "Pass",
+    "2.1.1": "Pass",
+    "2.1.2": "Pass",
+    "2.2.1": "Pass",
+    "2.2.2": "Pass",
+    "2.3.1": "Pass",
+    "2.4.1": "Pass",
+    "2.4.2": "Pass",
+    "2.4.3": "Pass",
+    "2.4.4": "Pass",
+    "2.4.5": "Pass",
+    "2.4.6": "Pass",
+    "2.4.7": "Pass",
+    "3.1.1": "Pass",
+    "3.1.2": "Pass",
+    "3.2.1": "Pass",
+    "3.2.2": "Pass",
+    "3.2.3": "Pass",
+    "3.2.4": "Pass",
+    "3.3.1": "Pass",
+    "3.3.2": "Pass",
+    "3.3.3": "Pass",
+    "3.3.4": "Pass",
+    "4.1.1": "Pass",
+    "4.1.2": "Pass"
+   }
+  }
+ ],
+ "observacoes": [
+  {
+   "nome": "govuk",
+   "url": "https://www.gov.uk/",
+   "observado_em": "2026-12-02",
+   "axe_regras": []
+  },
+  {
+   "nome": "webaim",
+   "url": "https://webaim.org/",
+   "observado_em": "2026-12-02",
+   "axe_regras": []
+  },
+  {
+   "nome": "wikipedia_pt",
+   "url": "https://pt.wikipedia.org/wiki/Acessibilidade",
+   "observado_em": "2026-12-02",
+   "axe_regras": [
+    "image-alt",
+    "label-content-name-mismatch",
+    "link-in-text-block",
+    "link-name",
+    "target-size"
+   ]
+  },
+  {
+   "nome": "deque_mars",
+   "url": "https://dequeuniversity.com/demo/mars/",
+   "observado_em": "2026-12-02",
+   "axe_regras": [
+    "button-name",
+    "color-contrast",
+    "frame-title",
+    "html-has-lang",
+    "image-alt",
+    "link-in-text-block",
+    "link-name",
+    "select-name",
+    "target-size"
+   ]
+  }
+ ]
+}

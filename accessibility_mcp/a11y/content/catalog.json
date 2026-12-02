@@ -88,6 +88,7 @@
     "carousel": "Carrossel acessivel com pausa, controles nomeados e indicacao de posicao.",
     "combobox-angular": "Angular Aria: combobox com @angular/aria/combobox e overlay do CDK.",
     "combobox-react-aria": "React Aria Components: combobox editavel com lista de sugestoes, teclado e anuncios.",
+    "combobox-vanilla": "Combobox com autocompletar em JavaScript puro, no padrao APG: role=combobox, aria-expanded, aria-controls para um listbox, opcao ativa por aria-activedescendant com o foco no campo, setas, Enter e Escape. Use quando select ou input com datalist nativo nao basta.",
     "css-accessibility": "CSS essencial de acessibilidade: contraste, contraste de nao-texto, foco visivel, aparencia do foco, movimento reduzido, cores forcadas.",
     "css-transitions-search-select": "Recursos web emergentes acessiveis: transicoes, pesquisa e selecao com CSS moderno.",
     "data-grid-virtualized": "Grade de dados 2D virtualizada acessivel, com navegacao por setas e contagens corretas de linhas e colunas.",
@@ -98,6 +99,7 @@
     "ios-swiftui-ai-response": "SwiftUI: resposta de IA acessivel no iOS, com anuncio de conclusao delimitado quando necessario.",
     "listbox": "Listbox acessivel de selecao unica e multipla, com roving tabindex ou aria-activedescendant.",
     "menu-angular-aria": "Angular Aria: menu, barra de menus e submenus com @angular/aria.",
+    "menu-button-vanilla": "Botao de menu de comandos em JavaScript puro, no padrao APG Menu Button: aria-haspopup e aria-expanded, foco no primeiro item, setas, Home, End, Escape devolve o foco ao botao. Use para menu de acoes; navegacao de site e disclosure, nao menu.",
     "menu-dropdown-react": "React sem biblioteca: menu suspenso de acoes com submenus seguindo o padrao WAI-ARIA de menu.",
     "modal-focus-trap": "JavaScript puro: modal com armadilha de foco propria, para quando o dialog nativo nao basta ou ha suporte legado.",
     "modal-native-dialog": "Modal com o elemento dialog nativo: recomendado para projetos novos, com foco e Escape corretos.",
@@ -105,6 +107,10 @@
     "passkeys-webauthn-a11y": "Autenticacao com passkeys/WebAuthn acessivel (WCAG 3.3.8), com alternativas e mensagens claras.",
     "react-19-server-actions-a11y": "React 19: formulario com Server Actions acessivel, estado pendente e erros associados.",
     "react-aria-hooks": "Hooks React que leem preferencias do sistema (movimento reduzido, contraste, esquema de cor) e adaptam componentes.",
+    "real-case-icon-only-link": "Caso real (Deque Mars): link so com icone de fonte, sem texto, e a correcao com texto oculto visualmente. Use ao ver link ou botao sem nome por causa de icone.",
+    "real-case-image-link-names": "Caso real (WebAIM e Wikipedia): de onde vem o nome de link de imagem e de input type=image (alt), e o miniatura com alt vazio que deixa o link sem nome. Use antes de afirmar que um link ou campo esta sem nome.",
+    "real-case-nav-image-links": "Caso real (demo do W3C): links de navegacao feitos de imagem com href javascript e onfocus blur, que tiram o foco e ficam sem nome; contraste com o link correto. Use ao ver menos paradas de Tab que controles ou link com nome vazio.",
+    "real-case-select-navigates-on-change": "Caso real (demo do W3C): select sem rotulo que navega ao escolher (onchange) contra rotulo, select e botao Ir. Use ao ver select sem nome ou mudanca de pagina sem pedido, criterios 3.2.2, 3.3.2 e 4.1.2.",
     "rich-text-editor-collaborative": "Editor de texto colaborativo com ARIA 1.3 experimental; rotulado como dependente de suporte.",
     "spa-route-announcements": "SPA/AJAX: anunciar a nova pagina, mover foco e atualizar o titulo em navegacao do lado do cliente.",
     "svelte-5-snippets-a11y": "Svelte 5: componente acessivel com runes e snippets.",
@@ -117,9 +123,7 @@
     "wcag22-forms-redundant-entry": "Formulario WCAG 2.2: entrada redundante (3.3.7) e autenticacao acessivel (3.3.8).",
     "web-audio-sonification": "Grafico com sonificacao via Web Audio API como alternativa nao visual.",
     "web-component-element-internals": "Web Component acessivel com ElementInternals: participa de formularios e expoe semantica.",
-    "webxr-spatial-a11y": "Canvas 3D e WebXR acessiveis com sonificacao e alternativas.",
-    "menu-button-vanilla": "Botao de menu de comandos em JavaScript puro, no padrao APG Menu Button: aria-haspopup e aria-expanded, foco no primeiro item, setas, Home, End, Escape devolve o foco ao botao. Use para menu de acoes; navegacao de site e disclosure, nao menu.",
-    "combobox-vanilla": "Combobox com autocompletar em JavaScript puro, no padrao APG: role=combobox, aria-expanded, aria-controls para um listbox, opcao ativa por aria-activedescendant com o foco no campo, setas, Enter e Escape. Use quando select ou input com datalist nativo nao basta."
+    "webxr-spatial-a11y": "Canvas 3D e WebXR acessiveis com sonificacao e alternativas."
   },
   "template": {
     "assets/document-examples.json": "Contratos e fontes oficiais dos 12 assuntos didáticos de Word DOCX e PDF; fonte compartilhada pela galeria e pelo guia de comportamento de documentos.",

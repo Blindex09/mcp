@@ -6,7 +6,7 @@ Servidor MCP somente de acessibilidade (web, mobile e interfaces de IA/agentes) 
 
 ## O que faz
 
--  Base de conhecimento embutida (`accessibility_mcp/a11y/content/`): 73 guias (WCAG 2.2, ARIA, NVDA/VoiceOver/TalkBack, o que o leitor de tela fala por elemento, tecla e evento, ordem de foco, títulos, listas e tabelas, checklist de auditoria, IA conversacional acessível, mobile, frameworks, XR, documentos, conformidade, e 28 playbooks de especialistas trazidos do Qaaccessibility), 44 exemplos de componentes acessíveis (modal, abas, combobox, treegrid, chat de IA…), os contratos da galeria de documentos e o template React (10 arquivos) de chat/agente acessível.
+-  Base de conhecimento embutida (`accessibility_mcp/a11y/content/`): 73 guias (WCAG 2.2, ARIA, NVDA/VoiceOver/TalkBack, o que o leitor de tela fala por elemento, tecla e evento, ordem de foco, títulos, listas e tabelas, checklist de auditoria, IA conversacional acessível, mobile, frameworks, XR, documentos, conformidade, e 28 playbooks de especialistas trazidos do Qaaccessibility), 48 exemplos (44 componentes acessíveis e 4 casos reais de sites) (modal, abas, combobox, treegrid, chat de IA…), os contratos da galeria de documentos e o template React (10 arquivos) de chat/agente acessível.
 -  Escolha pelo modelo do cliente: `a11y_list_content` devolve o catálogo (cada item com a descrição de quando usar) e o modelo escolhe pelo sentido. Nada de palavra-chave, regex ou ranking lexical, e nenhuma chamada de modelo dentro do servidor.
 -  Medição de fatos: contraste WCAG, auditoria axe-core num navegador real, árvore de acessibilidade e ordem de foco por teclado.
 
@@ -159,7 +159,7 @@ Quem registra o achado é o modelo do cliente (`a11y_finding`); o servidor só c
 
 ### Bancada de avaliação
 
-`python -m accessibility_mcp.a11y.bench facts` parte de uma página correta (`evals/boa.html`) e injeta um defeito conhecido por vez (13 mutações, cada uma com o critério WCAG que viola). Compara o axe sozinho com o conjunto de ferramentas e confere que a página boa não dispara alarme. Roda sem modelo e está nos testes. O gabarito é dos defeitos plantados, não de todos os defeitos de um site real.
+`python -m accessibility_mcp.a11y.bench facts` parte de uma página correta (`evals/boa.html`) e injeta um defeito conhecido por vez (13 mutações, cada uma com o critério WCAG que viola). Compara o axe sozinho com o conjunto de ferramentas e confere que a página boa não dispara alarme. Roda sem modelo e está nos testes. O gabarito é dos defeitos plantados, não de todos os defeitos de um site real. `python -m accessibility_mcp.a11y.bench real` (precisa de rede, não roda nos testes) mede contra a verdade de sites reais: o relatório oficial do W3C para a página ruim e a boa (`evals/sites_reais.json`). Em 02/12/2026: 6 de 19 critérios pelos fatos (recall 0,32) e nenhum falso alarme; os outros 4 sites ali são só observações datadas, não verdade.
 
 ### Vários navegadores
 

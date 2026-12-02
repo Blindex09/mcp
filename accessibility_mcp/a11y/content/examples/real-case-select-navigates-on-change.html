@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Real case: a select that navigates when you choose (bad and good)</title>
+</head>
+<body>
+  <!-- Real case. Source: W3C WAI "Before and After Demonstration", inaccessible and accessible home pages (https://www.w3.org/WAI/demos/bad/), read 2026-12-02.
+       Short excerpt, rewritten for teaching.
+       What was measured: axe reports select-name; the real NVDA reads the bad select as "combo box, collapsed, QUICKMENU" (no label, only the first option) and the
+       good one as "Explore Site by Topic:, combo box, Quick Menu". onchange="location.href = this.value" changes the page as soon as an arrow key lands on an option,
+       so a keyboard user cannot even read the list (WCAG 3.2.2 On Input, 3.3.2, 4.1.2).
+       Probes: a11y_audit (select-name), a11y_dossier (name), a11y_inspect (event listeners). -->
+
+  <section id="ruim">
+    <h2>Bad</h2>
+    <select onchange="location.href = this.value;">
+      <option selected>QUICKMENU ----&gt;</option>
+      <option value="broadcasting.html">Broadcasting</option>
+      <option value="education.html">Education</option>
+    </select>
+  </section>
+
+  <section id="bom">
+    <h2>Good</h2>
+    <!-- A visible label, and a button that does the navigation only when the person asks for it. -->
+    <form action="topics.html" method="get">
+      <label for="topic">Explore Site by Topic:</label>
+      <select id="topic" name="topic">
+        <option value="broadcasting.html">Broadcasting</option>
+        <option value="education.html">Education</option>
+      </select>
+      <button type="submit">Go</button>
+    </form>
+  </section>
+</body>
+</html>

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Real case: where the name of an image link comes from (bad and good)</title>
+</head>
+<body>
+  <!-- Real case. Sources, read 2026-12-02: WebAIM home page logo link and search button (https://webaim.org/) for the good ones; a figure thumbnail on Portuguese Wikipedia
+       (https://pt.wikipedia.org/wiki/Acessibilidade) for the bad one. Short excerpts, rewritten for teaching.
+       What was measured: the name of a link or button comes from the content (the alt of the child image) or, for input type=image, from alt. The element tree and axe agree on
+       "WebAIM - Web Accessibility In Mind" and "Submit Search". Two MCP defects were found and fixed with these (the Tab stop and the field count read the name from
+       attributes only and called both "no name"): always confirm a "no name" claim with a11y_dossier or a11y_aria_snapshot before writing it.
+       The Wikipedia thumbnail has alt="" and no other text, so the link has no name (axe link-name): with an empty alt the picture is decoration, but the link around it is not.
+       Probes: a11y_dossier (name), a11y_page_map (fields_without_any_name), a11y_audit (link-name). -->
+
+  <section id="ruim">
+    <h2>Bad</h2>
+    <a href="/wiki/File:Ramp.jpg"><img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="" width="250" height="100"></a>
+  </section>
+
+  <section id="bom">
+    <h2>Good</h2>
+    <a href="/"><img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="315" height="83" alt="WebAIM - Web Accessibility In Mind"></a>
+    <form action="/search" method="get">
+      <label for="q">Search:</label>
+      <input id="q" name="q" type="text">
+      <input type="image" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="Submit Search" width="16" height="16">
+    </form>
+  </section>
+</body>
+</html>

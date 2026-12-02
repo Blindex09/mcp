@@ -309,6 +309,29 @@ async def test_every_tool_over_the_real_protocol(tmp_path):
             for nome, args in (("a11y_nvda_open", {"url": base + "/index.html"}), ("a11y_nvda_do", {"action": "state"}), ("a11y_nvda_close", {})):
                 assert "A11Y_MCP_NVDA_VM" in js(await call(nome, **args))["error"]
 
+        # ---------- aplicativos desktop/Electron/Python com NVDA (somente na VM Windows)
+        st_app = js(await call("a11y_nvda_app_status"))
+        if node:
+            assert st_app["configured"] is True and st_app["supports_apps"] is True
+            app_aberta = js(await call("a11y_nvda_app_open", window_title="Lumina AI"))
+            assert app_aberta.get("aberta") is True
+            app_tabs = js(await call("a11y_nvda_app_do", action="tab", repeat=2))
+            assert len(app_tabs["passos"]) == 2
+            app_lida = js(await call("a11y_nvda_app_read"))
+            assert "Lumina AI" in app_lida["fala"]
+            app_fechada = js(await call("a11y_nvda_app_close"))
+            assert app_fechada.get("fechada") is True
+            assert vm_token not in json.dumps([st_app, app_aberta, app_tabs, app_lida, app_fechada])
+        else:
+            assert st_app["configured"] is False
+            for nome, args in (
+                ("a11y_nvda_app_open", {"window_title": "Lumina AI"}),
+                ("a11y_nvda_app_do", {"action": "state"}),
+                ("a11y_nvda_app_read", {}),
+                ("a11y_nvda_app_close", {}),
+            ):
+                assert "A11Y_MCP_NVDA_VM" in js(await call(nome, **args))["error"]
+
         # ---------- editor de arquivos: ler, editar (retido ate a resposta), aprovar, desfazer
         assert "a11y_set_workspace" in js(await call("a11y_read_file", path="pagina.html"))["error"]
         assert js(await call("a11y_set_workspace", path=str(ws_dir)))["workspace"]

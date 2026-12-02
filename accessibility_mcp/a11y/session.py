@@ -256,19 +256,154 @@ class Session:
         self._watchdog: asyncio.Task[None] | None = None
         self.patches: list[dict[str, Any]] = []  # correcoes de arquivo (JS/CSS) aplicadas SO nesta sessao, para testar uma sugestao antes de recomenda-la
         self.last_annotation: dict[str, Any] | None = None
+        self._attached_cdp = False
 
     @property
     def allow_mutations(self) -> bool:
         return self.mutation_policy == "allow"
 
+    async def _attach_cdp(
+        self,
+        cdp_url: str,
+        target_filter: str,
+        persona: str,
+        color_scheme: str | None,
+        allow_mutations: str,
+    ) -> dict[str, Any]:
+        try:
+            cdp_clean = audit.validate_cdp_url(cdp_url)
+        except ValueError as e:
+            raise SessionError(str(e)) from e
+        try:
+            from playwright.async_api import async_playwright
+        except ImportError:
+            await provisioner_for("chromium").ensure()
+            from playwright.async_api import async_playwright
+
+        await self.close()
+        self.stop_requested = False
+        notes: list[str] = [
+            (
+                "sessao conectada por CDP a um aplicativo Chromium/Electron ja em execucao: "
+                "a11y_close apenas desconecta sem fechar o aplicativo; requisicoes internas/IPC nao sao interceptadas"
+            )
+        ]
+        needle = target_filter.strip().lower()
+        try:
+            self.pw = await async_playwright().start()
+            self.browser = await self.pw.chromium.connect_over_cdp(cdp_clean)
+            self._attached_cdp = True
+
+            candidates: list[tuple[Any, Any, str]] = []
+            for ctx in self.browser.contexts:
+                for p in ctx.pages:
+                    u = p.url or ""
+                    try:
+                        title = await p.title()
+                    except Exception:  # noqa: BLE001 - aba em transicao
+                        title = ""
+                    if not needle and u.startswith(("devtools://", "chrome-extension://")):
+                        continue
+                    candidates.append((ctx, p, title))
+
+            if not candidates:
+                raise SessionError("nenhuma pagina de aplicativo encontrada no endpoint CDP")
+
+            available_pages = [{"url": p.url, "title": t} for _, p, t in candidates]
+            if needle:
+                matched = [
+                    (ctx, p, t)
+                    for ctx, p, t in candidates
+                    if needle in (p.url or "").lower() or needle in t.lower()
+                ]
+                if not matched:
+                    raise SessionError(
+                        f"nenhuma pagina encontrada para target_filter={target_filter!r}; disponiveis: {available_pages}"
+                    )
+                self.context, self.page, _ = matched[0]
+            else:
+                self.context, self.page, _ = candidates[0]
+
+            self.cdp = await self.context.new_cdp_session(self.page)
+            await self.cdp.send("DOM.enable")
+            await self.cdp.send("Accessibility.enable")
+            try:
+                await self.cdp.send("Page.setBypassCSP", {"enabled": True})
+            except Exception:  # noqa: BLE001, S110
+                pass
+
+            cfg = PERSONAS[persona]
+            media_opts: dict[str, Any] = {}
+            if color_scheme:
+                media_opts["color_scheme"] = color_scheme
+            if "reduced_motion" in cfg:
+                media_opts["reduced_motion"] = cfg["reduced_motion"]
+            if "forced_colors" in cfg:
+                media_opts["forced_colors"] = cfg["forced_colors"]
+            if media_opts:
+                try:
+                    await self.page.emulate_media(**media_opts)
+                except Exception:  # noqa: BLE001
+                    notes.append("emulacao de midia parcial na sessao CDP conectada")
+
+            self.page.set_default_timeout(ACTION_TIMEOUT_MS)
+            self.context.on("request", self._request_started)
+            self.context.on("requestfinished", self._request_done)
+            self.context.on("requestfailed", self._request_done)
+            self.page.on("dialog", self._on_dialog)
+            self.page.on("console", self._on_console)
+
+            for helper_js in (js.LIVE_OBSERVER_JS, js.ACTIVITY_JS):
+                try:
+                    await self.page.evaluate(helper_js)
+                except Exception:  # noqa: BLE001, S110
+                    pass
+                try:
+                    await self.context.add_init_script(helper_js)
+                except Exception:  # noqa: BLE001, S110
+                    pass
+
+            self.persona = persona
+            self.browser_name = "chromium"
+            self._req_durations, self._req_t0, self._req_count = [], {}, 0
+            self.mutation_mode = allow_mutations
+            self.mutation_policy = "allow"
+            self.blocked = []
+            self.coverage = Coverage()
+            self.coverage.urls.add(self.page.url)
+            self.dialogs, self.popups, self.console_errors = [], [], []
+            self.trace, self.findings, self.elements_seen = [], [], {}
+            self._live_seen = self._console_seen = 0
+            self.last_annotation = None
+            self.last_used = time.monotonic()
+            self._watchdog = asyncio.create_task(self._idle_watchdog())
+            return {
+                "opened": self.page.url,
+                "attached_cdp": True,
+                "cdp_url": cdp_clean,
+                "available_pages": available_pages,
+                "persona": persona,
+                "browser": "chromium",
+                "about": cfg["about"],
+                "title": await self.page.title(),
+                "limits": notes,
+                "mutations": "permitidas (aplicativo local conectado por CDP; IPC e requisicoes internas nao sao interceptados)",
+            }
+        except Exception:
+            await self.close()
+            raise
+
     # ----------------------------------------------------------- ciclo de vida
     async def open(
-        self, url: str | None, html: str | None, persona: str = "default", color_scheme: str | None = None,
+        self, url: str | None = None, html: str | None = None, persona: str = "default", color_scheme: str | None = None,
         browser: str = "chromium",
         allow_mutations: str = "auto",
+        cdp_url: str | None = None,
+        target_filter: str = "",
     ) -> dict[str, Any]:
-        if bool(url) == bool(html):
-            raise SessionError("informe exatamente um entre url e html")
+        sources = sum(bool(x) for x in (url, html, cdp_url))
+        if sources != 1:
+            raise SessionError("informe exatamente um entre url, html ou cdp_url")
         if persona not in PERSONAS:
             raise SessionError(f"persona invalida: {persona}. Opcoes: {sorted(PERSONAS)}")
         if color_scheme not in (None, "light", "dark"):
@@ -279,6 +414,10 @@ class Session:
             check_browser_name(browser)
         except Exception as e:
             raise SessionError(str(e)) from e
+        if cdp_url:
+            if browser != "chromium":
+                raise SessionError("cdp_url so funciona com browser='chromium' (Electron/Chromium/Edge)")
+            return await self._attach_cdp(cdp_url, target_filter, persona, color_scheme, allow_mutations)
         if url:
             validate_url(url)
         await provisioner_for(browser).ensure()  # instala Playwright/navegador sozinho se faltar
@@ -287,7 +426,7 @@ class Session:
         from playwright.async_api import async_playwright
 
         cfg = PERSONAS[persona]
-        opts: dict[str, Any] = {"accept_downloads": False}
+        opts: dict[str, Any] = {"accept_downloads": False, "bypass_csp": True}
         notes: list[str] = []
         for key in ("viewport", "is_mobile", "has_touch", "reduced_motion", "forced_colors"):
             if key in cfg:
@@ -379,6 +518,11 @@ class Session:
         if self._watchdog and self._watchdog is not asyncio.current_task():
             self._watchdog.cancel()
         self._watchdog = None
+        if self.cdp is not None:
+            try:
+                await self.cdp.detach()
+            except Exception:  # noqa: BLE001, S110 - desconectando CDP
+                pass
         for obj, method in ((self.browser, "close"), (self.pw, "stop")):
             if obj is not None:
                 try:
@@ -386,6 +530,7 @@ class Session:
                 except Exception:  # noqa: BLE001, S110 - fechando: ja pode ter caido
                     pass
         self.pw = self.browser = self.context = self.page = self.cdp = None
+        self._attached_cdp = False
         self._ids = {}
         self._frame_of = {}
         self._inflight = set()
@@ -1355,8 +1500,7 @@ class Session:
                 return bytes(await self._locator(target).screenshot(type="jpeg", quality=70))
             return bytes(await page.screenshot(type="jpeg", quality=70, full_page=full_page))
 
-        if not await page.evaluate("() => typeof window.axe === 'object'"):
-            await page.add_script_tag(content=audit.AXE_PATH.read_text(encoding="utf-8"))
+        await audit._inject_axe(page, audit.AXE_PATH.read_text(encoding="utf-8"), cdp=self.cdp)
         raw = await page.evaluate(
             "tags => axe.run(document, {runOnly: {type: 'tag', values: tags}})",
             audit._LEVEL_TAGS["AA"],
@@ -1400,6 +1544,15 @@ class Session:
         page = self._need()
         self.coverage.stress_kinds.add(kind)
         if kind == "reflow_320":
+            if page.viewport_size is None and self.cdp is not None:
+                await self.cdp.send(
+                    "Emulation.setDeviceMetricsOverride",
+                    {"width": 320, "height": 256, "deviceScaleFactor": 0, "mobile": False},
+                )
+                try:
+                    return {"kind": kind, **dict(await page.evaluate(js.REFLOW_JS, 320))}
+                finally:
+                    await self.cdp.send("Emulation.clearDeviceMetricsOverride")
             orig = page.viewport_size or {"width": 1280, "height": 800}
             await page.set_viewport_size({"width": 320, "height": 256})
             try:
@@ -1407,18 +1560,40 @@ class Session:
             finally:
                 await page.set_viewport_size(orig)
         if kind == "text_spacing":
+            if self.cdp is not None:
+                try:
+                    await self.cdp.send("Page.setBypassCSP", {"enabled": True})
+                except Exception:  # noqa: BLE001, S110
+                    pass
             before = await page.evaluate(js.CLIPPED_JS)
             ov_before = await page.evaluate(js.TEXT_OVERLAP_JS)
             css = (
                 "* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; }"
                 " p { margin-bottom: 2em !important; }"
             )
-            handle = await page.add_style_tag(content=css)
+            handle: Any = None
+            adopted = False
+            try:
+                handle = await page.add_style_tag(content=css)
+            except Exception:  # noqa: BLE001 - fallback se pagina CDP/CSP bloquear style tag
+                await page.evaluate(
+                    "(css) => { const s = new CSSStyleSheet(); s.replaceSync(css); "
+                    "window.__a11yStressSheet = s; document.adoptedStyleSheets = [...document.adoptedStyleSheets, s]; }",
+                    css,
+                )
+                adopted = True
             try:
                 after = await page.evaluate(js.CLIPPED_JS)
                 ov_after = await page.evaluate(js.TEXT_OVERLAP_JS)
             finally:
-                await page.evaluate("(el) => el.remove()", handle)
+                if handle is not None:
+                    await page.evaluate("(el) => el.remove()", handle)
+                elif adopted:
+                    await page.evaluate(
+                        "() => { const s = window.__a11yStressSheet; "
+                        "if (s) { document.adoptedStyleSheets = document.adoptedStyleSheets.filter(x => x !== s); "
+                        "delete window.__a11yStressSheet; } }"
+                    )
             seen = {(c["tag"], c["text"]) for c in before}
             ov_seen = {(o["first_tag"], o["first_text"], o["second_tag"], o["second_text"]) for o in ov_before}
             new_overlaps = [

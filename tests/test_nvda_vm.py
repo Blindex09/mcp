@@ -184,3 +184,66 @@ async def test_nvda_do_tool_accepts_the_documented_english_actions(simulated_age
             assert "error" not in out, (action, out)
     finally:
         await call("a11y_nvda_close")
+
+
+@needs_node
+async def test_vm_app_session_tools_launch_attach_and_preserve_isolation(simulated_agent, monkeypatch):
+    """Aplicativos desktop/Electron/Python via a11y_nvda_app_* rodam somente na VM Windows."""
+    from accessibility_mcp.server import mcp
+
+    monkeypatch.setenv(nvda_vm.ENV_URL, simulated_agent)
+    monkeypatch.setenv(nvda_vm.ENV_TOKEN, TOKEN)
+
+    async def call(name: str, **args):
+        content = await mcp.call_tool(name, args)
+        blocks = content[0] if isinstance(content, tuple) else content
+        return json.loads(blocks[0].text)
+
+    status = await call("a11y_nvda_app_status")
+    assert status["configured"] is True and status["ok"] is True and status["supports_apps"] is True
+    assert any(w["app_name"] == "LuminaAI.exe" for w in status["windows"])
+
+    opened = await call("a11y_nvda_app_open", command="python", args=["app.py"], window_title="Meu App Python")
+    assert opened["aberta"] is True and opened["lancado"] is True and "VM" in opened["source"]
+    assert isinstance(opened.get("trace_step"), int)
+    try:
+        walked = await call("a11y_nvda_app_do", action="key", key="H", until_end=True, maximum=10)
+        assert walked["parou_por"] == "repetiu" and "VM" in walked["source"]
+        assert isinstance(walked.get("trace_step"), int)
+
+        refused = await call("a11y_nvda_app_do", action="activate")
+        assert "autorizado=true" in refused["error"]
+
+        activated = await call("a11y_nvda_app_do", action="activate", authorized=True)
+        assert activated["fala"] == "acao confirmada"
+
+        st = await call("a11y_nvda_app_do", action="state")
+        assert st["janela_viva"] is True and st["em_primeiro_plano"] is True
+
+        read_out = await call("a11y_nvda_app_read")
+        assert "Meu App Python" in read_out["fala"] and "VM" in read_out["source"]
+    finally:
+        closed = await call("a11y_nvda_app_close")
+        assert closed["fechada"] is True and closed["aplicativo_encerrado"] is True
+        assert TOKEN not in json.dumps([status, opened, closed])
+
+
+async def test_vm_app_tools_refuse_without_vm_and_never_touch_host():
+    """Sem A11Y_MCP_NVDA_VM configurada, a11y_nvda_app_* recusam claramente sem tocar a maquina local."""
+    from accessibility_mcp.server import mcp
+
+    async def call(name: str, **args):
+        content = await mcp.call_tool(name, args)
+        blocks = content[0] if isinstance(content, tuple) else content
+        return json.loads(blocks[0].text)
+
+    status = await call("a11y_nvda_app_status")
+    assert status["configured"] is False and status["ok"] is False and "A11Y_MCP_NVDA_VM" in status["help"]
+    for name, args in (
+        ("a11y_nvda_app_open", {"window_title": "Lumina AI"}),
+        ("a11y_nvda_app_do", {"action": "tab"}),
+        ("a11y_nvda_app_read", {}),
+        ("a11y_nvda_app_close", {}),
+    ):
+        out = await call(name, **args)
+        assert "A11Y_MCP_NVDA_VM" in out["error"]

@@ -111,7 +111,10 @@ async def crawl(
     async with async_playwright() as pw:
         inst = await audit._launch(pw, browser)
         try:
-            ctx = await (inst.new_context(accept_downloads=False, color_scheme=scheme) if scheme else inst.new_context(accept_downloads=False))  # type: ignore[arg-type]
+            ctx_opts: dict[str, Any] = {"accept_downloads": False, "bypass_csp": True}
+            if scheme:
+                ctx_opts["color_scheme"] = scheme
+            ctx = await inst.new_context(**ctx_opts)  # type: ignore[arg-type]
 
             async def route(r: Any) -> None:  # so leitura: nada que altere dados
                 await (r.continue_() if r.request.method.upper() in ("GET", "HEAD", "OPTIONS") else r.abort())

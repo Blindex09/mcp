@@ -77,6 +77,35 @@ def nvda_speech(facts_in: dict[str, Any]) -> int | None:
     return record("nvda:speech", {k: v for k, v in facts.items() if v not in (None, [], {}, "")})
 
 
+def nvda_app(action: str, command: dict[str, Any], result: dict[str, Any]) -> int | None:
+    """Um comando ou leitura de aplicativo desktop/Electron/Python no NVDA da VM Windows."""
+    falas = _lines(result.get("passos"))
+    if not falas:
+        falas = _lines(result.get("falas"))
+    if not falas and result.get("fala"):
+        falas = [_clip(result["fala"])]
+    target_title = result.get("janela_alvo") or result.get("title")
+    facts: dict[str, Any] = {
+        "fonte": result.get("source") or "NVDA real (Guidepup) numa VM Windows — aplicativo desktop/Electron/Python",
+        "acao": action,
+        "tecla": command.get("tecla"),
+        "repetir": command.get("repetir"),
+        "reverso": bool(command.get("reverso")) or None,
+        "aplicativo": result.get("app_name"),
+        "janela": target_title,
+        "falas": falas,
+        "parou_por": result.get("parou_por"),
+        "continua": result.get("continua"),
+    }
+    clean = {k: v for k, v in facts.items() if v not in (None, [], "")}
+    return record(
+        "nvda_app:" + action,
+        clean,
+        _clip(target_title, 80) if target_title else None,
+        command.get("tecla"),
+    )
+
+
 # ---------------------------------------------------------------- axe e contraste
 
 def axe(result: dict[str, Any], url: str, level: str) -> int | None:

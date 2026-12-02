@@ -53,10 +53,13 @@ def register_ux(mcp: Any) -> None:
     @mcp.tool()
     async def a11y_open(
         url: str = "", html: str = "", persona: str = "default", color_scheme: str = "", browser: str = "chromium",
-        allow_mutations: str = "auto",
+        allow_mutations: str = "auto", cdp_url: str = "", target_filter: str = "",
     ) -> str:
         """Open a persistent browser session to test a page LIKE A USER (one session at a time;
-        opening a new one closes the previous). Provide EITHER url (http/https, localhost ok) OR html.
+        opening a new one closes the previous). Provide EXACTLY ONE of: url (http/https, localhost ok),
+        html (raw HTML), OR cdp_url (loopback-only Chromium/Electron CDP endpoint, e.g. http://127.0.0.1:9222,
+        to audit a live desktop/Electron app with its preload/IPC running; a11y_close only disconnects without closing the app).
+        target_filter: optional substring matching page URL or title when attaching via cdp_url with multiple windows.
         persona: default | keyboard | screen_reader | low_vision | mobile_touch | reduced_motion | forced_colors.
         The persona is ENFORCED: keyboard and screen_reader have no mouse (click/hover/focus/select are refused),
         screen_reader also cannot take screenshots, low_vision is a 320 px reflow viewport, mobile_touch is a phone.
@@ -70,7 +73,18 @@ def register_ux(mcp: Any) -> None:
         Sessions close after 10 minutes idle."""
         try:
             async with SESSION.lock:
-                return _json(await SESSION.open(url or None, html or None, persona, color_scheme or None, browser, allow_mutations))
+                return _json(
+                    await SESSION.open(
+                        url or None,
+                        html or None,
+                        persona,
+                        color_scheme or None,
+                        browser,
+                        allow_mutations,
+                        cdp_url=cdp_url or None,
+                        target_filter=target_filter,
+                    )
+                )
         except SessionError as e:
             return _json({"error": str(e), "personas": {k: v["about"] for k, v in PERSONAS.items()}})
         except Exception as e:  # noqa: BLE001
@@ -658,6 +672,171 @@ def register_ux(mcp: Any) -> None:
             return _json(evidence.with_step(closed, evidence.nvda_session("close", {}, closed)))
         except nvda_vm.NvdaVmError as e:
             return _json({"error": str(e)})
+
+    @mcp.tool()
+    async def a11y_nvda_app_status() -> str:
+        """Check readiness of the isolated Windows VM (A11Y_MCP_NVDA_VM) to test desktop, Python, or Electron applications with real NVDA.
+        Runs ONLY inside the Windows VM, never on the user's host computer or host NVDA."""
+        from . import nvda_vm
+
+        if nvda_vm.configured() is None:
+            return _json({"configured": False, "ok": False, "help": nvda_vm.HELP})
+        try:
+            health = await nvda_vm.vm_health()
+            wins = await nvda_vm.app_windows()
+            return _json({
+                "configured": True,
+                "ok": True,
+                "supports_apps": bool(health.get("suporta_apps")),
+                "busy": bool(health.get("ocupado")),
+                "app_session_open": bool(health.get("sessao_app")),
+                "web_session_open": bool(health.get("sessao_web")),
+                "windows": wins.get("janelas", []),
+            })
+        except nvda_vm.NvdaVmError as e:
+            return _json({"configured": True, "ok": False, "error": str(e)})
+        except Exception as e:  # noqa: BLE001
+            return _error(e)
+
+    @mcp.tool()
+    async def a11y_nvda_app_open(
+        window_title: str = "",
+        app_name: str = "",
+        hwnd: int = 0,
+        command: str = "",
+        args: list[str] | None = None,
+        cwd: str = "",
+    ) -> str:
+        """Open or attach to a desktop, Python, or Electron application window inside the isolated Windows VM to test with real NVDA.
+        Runs ONLY inside the Windows VM (A11Y_MCP_NVDA_VM + A11Y_MCP_NVDA_TOKEN), never touching the user's host NVDA or windows.
+        Either pass `command` (plus optional `args`/`cwd`) to launch an app in the VM, or attach to an existing VM window via
+        `window_title` / `app_name` / `hwnd` (from a11y_nvda_app_status).
+        Follow with a11y_nvda_app_do and finish with a11y_nvda_app_close."""
+        from . import nvda_vm
+
+        try:
+            opened = await nvda_vm.app_open(
+                window_title=window_title, app_name=app_name, hwnd=hwnd, command=command, args=args, cwd=cwd,
+            )
+            result = {
+                "source": "NVDA real (Guidepup) numa VM Windows — aplicativo desktop/Electron/Python",
+                **opened,
+            }
+            return _json(evidence.with_step(result, evidence.nvda_app("open", {}, result)))
+        except nvda_vm.NvdaVmError as e:
+            return _json({"error": str(e)})
+        except Exception as e:  # noqa: BLE001
+            return _error(e)
+
+    @mcp.tool()
+    async def a11y_nvda_app_do(
+        action: str,
+        key: str = "",
+        repeat: int = 1,
+        until_end: bool = False,
+        maximum: int = 100,
+        text: str = "",
+        wait_ms: int = 1000,
+        mode: str = "toggle",
+        reverse: bool = False,
+        authorized: bool = False,
+    ) -> str:
+        """One step against the desktop, Python, or Electron application open in the isolated Windows VM (a11y_nvda_app_open).
+        Enforces a strict foreground window guard inside the VM before and after every step.
+        action:
+          - tab: press Tab `repeat` times (or Shift+Tab if reverse=True).
+          - key / press: press `key` `repeat` times (ArrowDown, ArrowUp, Enter, Space, Escape, Home, End, F6, Control+Home, NVDA+Tab, NVDA+T, or browse letters H, D, B, K, F, L, T for Electron).
+          - read: read new lines spoken since the last step.
+          - wait: wait `wait_ms` ms (50 to 30000) and read newly spoken lines.
+          - mode: switch NVDA browse/focus mode in VM Electron apps ('browse', 'focus', or 'toggle').
+          - focus: restore foreground focus to the target window in the VM.
+          - state: inspect whether the target window is alive and in foreground in the VM.
+          - activate: activate focused control (Enter; requires authorized=True).
+          - type: type `text` into focused control (requires authorized=True).
+        until_end=True repeats until NVDA speaks the same thing three times in a row (or reaches `maximum`, max 500; continua=True lets you resume).
+        Returns `trace_step` to cite in a11y_finding evidence_steps."""
+        from . import nvda_vm
+
+        try:
+            act = (action or "").strip().lower()
+            action_map = {
+                "key": "tecla",
+                "press": "tecla",
+                "read": "ler",
+                "wait": "esperar",
+                "mode": "modo",
+                "focus": "focar",
+                "state": "estado",
+                "activate": "ativar",
+                "type": "digitar",
+            }
+            vm_cmd: dict[str, Any] = {"acao": action_map.get(act, act)}
+            if vm_cmd["acao"] in ("tab", "tecla"):
+                vm_cmd.update({"repetir": repeat, "ate_fim": until_end})
+                if until_end:
+                    vm_cmd["maximo"] = maximum
+            if vm_cmd["acao"] == "tab" and reverse:
+                vm_cmd["reverso"] = True
+            if vm_cmd["acao"] == "tecla":
+                vm_cmd["tecla"] = key
+            if vm_cmd["acao"] == "esperar":
+                vm_cmd["tempo_ms"] = wait_ms
+            if vm_cmd["acao"] == "modo":
+                vm_cmd["modo"] = mode
+            if vm_cmd["acao"] == "digitar":
+                vm_cmd["texto"] = text
+            if vm_cmd["acao"] in ("ativar", "digitar"):
+                vm_cmd["autorizado"] = authorized
+
+            raw = await nvda_vm.app_command(vm_cmd)
+            result = {
+                "source": "NVDA real (Guidepup) numa VM Windows — aplicativo desktop/Electron/Python",
+                **raw,
+            }
+            cmd_trace = {
+                "tecla": "Shift+Tab" if (act == "tab" and reverse) else ("Tab" if act == "tab" else key),
+                "repetir": repeat,
+                "reverso": reverse,
+            }
+            return _json(evidence.with_step(result, evidence.nvda_app(act, cmd_trace, result)))
+        except nvda_vm.NvdaVmError as e:
+            return _json({"error": str(e)})
+        except Exception as e:  # noqa: BLE001
+            return _error(e)
+
+    @mcp.tool()
+    async def a11y_nvda_app_read() -> str:
+        """Read speech from the desktop/Python/Electron NVDA session open in the isolated Windows VM without sending keystrokes."""
+        from . import nvda_vm
+
+        try:
+            raw = await nvda_vm.app_command({"acao": "ler"})
+            result = {
+                "source": "NVDA real (Guidepup) numa VM Windows — aplicativo desktop/Electron/Python",
+                **raw,
+            }
+            return _json(evidence.with_step(result, evidence.nvda_app("read", {}, result)))
+        except nvda_vm.NvdaVmError as e:
+            return _json({"error": str(e)})
+        except Exception as e:  # noqa: BLE001
+            return _error(e)
+
+    @mcp.tool()
+    async def a11y_nvda_app_close() -> str:
+        """Close the desktop/Python/Electron NVDA app session inside the isolated Windows VM (stops NVDA in the VM and terminates only apps launched via `command`)."""
+        from . import nvda_vm
+
+        try:
+            raw = await nvda_vm.app_close()
+            result = {
+                "nvda_e_aplicativo_intactos": not bool(raw.get("aplicativo_encerrado")),
+                **raw,
+            }
+            return _json(evidence.with_step(result, evidence.nvda_app("close", {}, result)))
+        except nvda_vm.NvdaVmError as e:
+            return _json({"error": str(e)})
+        except Exception as e:  # noqa: BLE001
+            return _error(e)
     @mcp.tool()
     async def a11y_status() -> str:
         """Readiness check: is the browser (Playwright: Chromium, Firefox, WebKit) installed or being installed automatically? This server never calls a

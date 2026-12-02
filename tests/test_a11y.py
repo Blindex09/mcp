@@ -284,3 +284,57 @@ async def test_axe_414_pt_br_and_compressed_aria_snapshot():
     full = await audit.aria_snapshot(html=big_html, compress=False)
     comp = await audit.aria_snapshot(html=big_html, compress=True)
     assert len(comp) < len(full) and 'button "Salvar"' in comp and "Registro 120" not in comp
+
+
+STRICT_CSP_HTML = (
+    "<!doctype html><html lang='pt'><head><title>CSP</title>"
+    "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; script-src 'self'; style-src 'self'\">"
+    "</head><body><main><h1>Tela</h1><img src='a.png'><button></button></main></body></html>"
+)
+
+
+async def test_audit_runs_axe_under_strict_csp():
+    res = await audit.run_axe(html=STRICT_CSP_HTML)
+    ids = {v["id"] for v in res["violations"]}
+    assert {"image-alt", "button-name"} <= ids
+
+
+async def test_audit_use_session_audits_navigated_state_and_records_trace():
+    from accessibility_mcp.a11y.session import SESSION
+
+    spa_html = (
+        "<!doctype html><html lang='pt'><head><title>SPA</title>"
+        "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; script-src 'self'; style-src 'self'\">"
+        "</head><body><main><h1>Inicio</h1><button id='go'>Proxima</button><div id='view'></div>"
+        "<script>document.getElementById('go').addEventListener('click', () => {"
+        "document.getElementById('view').innerHTML = \"<img src='x.png'>\";});</script>"
+        "</main></body></html>"
+    )
+    tool = mcp_server.mcp._tool_manager.get_tool("a11y_audit")
+    await SESSION.open(None, spa_html)
+    try:
+        before = json.loads(await tool.fn(use_session=True))
+        assert "image-alt" not in {v["id"] for v in before["violations"]}
+        btn = (await SESSION.dossier())["elements"][0]["id"]
+        await SESSION.act("click", btn)
+        after = json.loads(await tool.fn(use_session=True))
+        assert "image-alt" in {v["id"] for v in after["violations"]}
+        assert isinstance(after.get("trace_step"), int)
+        conflict = json.loads(await tool.fn(url="http://example.com", use_session=True))
+        assert "error" in conflict
+    finally:
+        await SESSION.close()
+
+
+def test_validate_cdp_url_loopback_only():
+    for ok in ("http://127.0.0.1:9222", "http://localhost:9222", "ws://127.0.0.1:9222/devtools/browser/1"):
+        assert audit.validate_cdp_url(ok) == ok
+    for bad in (
+        "http://example.com:9222",
+        "http://192.168.1.10:9222",
+        "http://127.0.0.1",
+        "ftp://127.0.0.1:9222",
+        "file:///c:/x",
+    ):
+        with pytest.raises(ValueError):
+            audit.validate_cdp_url(bad)

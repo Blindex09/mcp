@@ -34,6 +34,16 @@ Depois, a ferramenta `a11y_nvda_speech(url)` devolve o que o NVDA falou num perc
 
 Para explorar página grande, vários formulários, menus e conteúdo dinâmico, use a sessão aberta: `a11y_nvda_open`, vários `a11y_nvda_do` (Tab, atalhos, setas, espera, modo, ativar, digitar) e `a11y_nvda_close`. Detalhes em [sessão aberta](../../docs/modules/nvda_sessao.md). Ativar e digitar mudam o site e exigem autorização explícita.
 
+## Aplicativos desktop, Python e Electron dentro da VM
+
+Com a VM ligada, as ferramentas `a11y_nvda_app_status`, `a11y_nvda_app_open`, `a11y_nvda_app_do`, `a11y_nvda_app_read` e `a11y_nvda_app_close` testam aplicativos desktop dentro da própria VM isolada (sem interferir no NVDA nem nas janelas do computador do usuário):
+
+- Abrir ou anexar: passe `command` (com `args` e `cwd` opcionais) para iniciar um aplicativo Python/Electron na VM, ou `window_title` / `app_name` / `hwnd` para conectar a uma janela já aberta na VM.
+- Controle de foco: antes e depois de cada passo de teclado, o agente confirma pela ponte Win32 persistente (`nvda/win32_bridge.mjs`) que o aplicativo continua em primeiro plano na VM (permitindo diálogos filhos do mesmo aplicativo), abortando se o foco escapar.
+- Para atualizar uma VM já configurada após receber este código, copie a pasta `nvda\` atualizada para dentro da VM e reinicie a tarefa agendada:
+
+  schtasks /End /TN "A11Y NVDA agente" & schtasks /Run /TN "A11Y NVDA agente"
+
 ## O que ainda não foi testado com o NVDA de verdade
 
 Tudo aqui foi provado com um NVDA simulado (o agente e o cliente conversam de verdade; só o NVDA é de mentira). Não foi confirmado ainda numa VM de verdade: (1) que o NVDA portátil sobe numa VM, (2) que com a voz em 0 o log de fala continua chegando, (3) que a espera adaptativa da fala (que substitui as pausas fixas do primeiro teste) acompanha o ritmo do NVDA real. Quem responde é a primeira execução na VM.

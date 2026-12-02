@@ -81,6 +81,25 @@ def validate_url(url: str) -> str:
     return url.strip()
 
 
+_LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "::1")
+
+
+def validate_cdp_url(cdp_url: str) -> str:
+    """Aceita apenas endpoints CDP locais em loopback com porta explicita (ex.: http://127.0.0.1:9222)."""
+    clean = cdp_url.strip()
+    p = urlparse(clean)
+    host = (p.hostname or "").lower()
+    try:
+        port = p.port
+    except ValueError:
+        port = None
+    if p.scheme not in ("http", "https", "ws", "wss") or host not in _LOOPBACK_HOSTS or port is None or port < 1:
+        raise ValueError(
+            "cdp_url so permite endpoints locais em localhost/127.0.0.1/::1 com porta explicita (ex.: http://127.0.0.1:9222)"
+        )
+    return clean
+
+
 async def _launch(pw: Any, browser: str = "chromium") -> Any:
     kind = getattr(pw, browser)
     try:
@@ -140,7 +159,10 @@ async def _with_page(
         async with async_playwright() as pw:
             instance = await _launch(pw, browser)
             try:
-                page = await instance.new_page(color_scheme=scheme) if scheme else await instance.new_page()  # type: ignore[arg-type]
+                page_opts: dict[str, Any] = {"bypass_csp": True}
+                if scheme:
+                    page_opts["color_scheme"] = scheme
+                page = await instance.new_page(**page_opts)
                 page.set_default_timeout(nav_ms)  # piso para qualquer espera dentro de fn() sem timeout proprio
                 if url:
                     await page.goto(url.strip(), wait_until="load", timeout=nav_ms)
@@ -196,6 +218,47 @@ def summarize_axe(raw: dict[str, Any], max_nodes: int = 0) -> dict[str, Any]:
     return out
 
 
+async def _inject_axe(page: Any, script: str, cdp: Any | None = None) -> None:
+    """Injeta axe-core na pagina, contornando CSP estrita (script-src 'self') quando necessario."""
+    if await page.evaluate("() => typeof window.axe === 'object'"):
+        return
+    if cdp is not None:
+        try:
+            await cdp.send("Page.setBypassCSP", {"enabled": True})
+        except Exception:  # noqa: BLE001, S110 - melhor esforco em sessoes CDP
+            pass
+    try:
+        await page.add_script_tag(content=script)
+    except Exception:
+        if cdp is None:
+            raise
+        await cdp.send("Runtime.evaluate", {"expression": script, "returnByValue": False})
+        if not await page.evaluate("() => typeof window.axe === 'object'"):
+            raise
+
+
+async def run_axe_on_page(
+    page: Any,
+    level: str = "AA",
+    locale: str | None = None,
+    cdp: Any | None = None,
+) -> dict[str, Any]:
+    """Executa axe-core em uma pagina ja aberta (sessao ou pagina descartavel)."""
+    tags = _LEVEL_TAGS.get(level.upper())
+    if tags is None:
+        raise ValueError("level deve ser A, AA ou AAA")
+    loc = check_locale(locale)
+    locale_cfg = json.loads(AXE_LOCALES[loc].read_text(encoding="utf-8")) if loc else None
+    script = AXE_PATH.read_text(encoding="utf-8")
+    await _inject_axe(page, script, cdp=cdp)
+    if locale_cfg is not None:
+        await page.evaluate("cfg => axe.configure({locale: cfg})", locale_cfg)
+    raw = await page.evaluate(
+        "tags => axe.run(document, {runOnly: {type: 'tag', values: tags}})", tags
+    )
+    return summarize_axe(raw)
+
+
 async def run_axe(
     url: str | None = None,
     html: str | None = None,
@@ -207,18 +270,10 @@ async def run_axe(
     tags = _LEVEL_TAGS.get(level.upper())
     if tags is None:
         raise ValueError("level deve ser A, AA ou AAA")
-    loc = check_locale(locale)
-    locale_cfg = json.loads(AXE_LOCALES[loc].read_text(encoding="utf-8")) if loc else None
-    script = AXE_PATH.read_text(encoding="utf-8")
+    check_locale(locale)
 
     async def fn(page: Any) -> dict[str, Any]:
-        await page.add_script_tag(content=script)
-        if locale_cfg is not None:
-            await page.evaluate("cfg => axe.configure({locale: cfg})", locale_cfg)
-        raw = await page.evaluate(
-            "tags => axe.run(document, {runOnly: {type: 'tag', values: tags}})", tags
-        )
-        return summarize_axe(raw)
+        return await run_axe_on_page(page, level=level, locale=locale)
 
     result: dict[str, Any] = await _with_page(url, html, fn, browser, color_scheme)
     return result

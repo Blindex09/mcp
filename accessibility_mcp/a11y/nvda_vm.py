@@ -48,10 +48,12 @@ def configured() -> tuple[str, str] | None:
 def _neighbors() -> list[str]:
     """Enderecos que a propria maquina ja conhece na rede (tabela ARP): nada e' varrido nem escaneado."""
     try:
-        out = subprocess.run(["arp", "-a"], capture_output=True, text=True, timeout=5, check=False).stdout
+        out = subprocess.run(
+            ["arp", "-a"], capture_output=True, text=True, errors="replace", timeout=5, check=False
+        ).stdout
     except (OSError, subprocess.SubprocessError):
         return []
-    return re.findall(r"\b(\d{1,3}(?:\.\d{1,3}){3})\b", out)
+    return re.findall(r"\b(\d{1,3}(?:\.\d{1,3}){3})\b", out or "")
 
 
 def candidate_bases(base: str) -> list[str]:
@@ -67,6 +69,34 @@ def candidate_bases(base: str) -> list[str]:
         if ip.startswith(prefix) and ip != host and not ip.endswith((".255", ".254", ".1", ".0")) and ip not in seen:
             seen.append(ip)
     return [f"{parts.scheme}://{ip}{port}" for ip in seen]
+
+
+async def _get_found(client: httpx.AsyncClient, base: str, path: str) -> tuple[httpx.Response, str]:
+    """GET ao agente; se a conexao falhar, tenta os vizinhos da sub-rede como em _post_found."""
+    global _found_base
+    try:
+        return await client.get(f"{base}{path}"), base
+    except (httpx.ConnectError, httpx.ConnectTimeout) as first:
+        for other in candidate_bases(base):
+            try:
+                resp = await client.get(f"{other}{path}", timeout=httpx.Timeout(30, connect=2))
+            except httpx.HTTPError:
+                continue
+            _found_base = other
+            return resp, other
+        raise NvdaVmError(
+            f"nao consegui falar com a VM em {base} ({type(first).__name__}) nem em outros enderecos da mesma rede. Ela esta ligada, com o agente rodando e o firewall liberado? "
+            "Se ela mudou de endereco (DHCP), atualize A11Y_MCP_NVDA_VM ou fixe o IP da VM."
+        ) from first
+    except httpx.HTTPError as e:
+        raise NvdaVmError(f"nao consegui falar com a VM em {base} ({type(e).__name__}). Ela esta ligada, com o agente rodando e o firewall liberado?") from e
+
+
+def _old_agent_error() -> NvdaVmError:
+    return NvdaVmError(
+        "o agente da VM esta numa versao antiga sem suporte a aplicativos (/app/*). "
+        "Atualize a pasta nvda\\ dentro da VM e reinicie a tarefa 'A11Y NVDA agente' (veja nvda/vm/LEIAME.md)."
+    )
 
 
 async def _post_found(client: httpx.AsyncClient, base: str, path: str, body: dict[str, Any]) -> tuple[httpx.Response, str]:
@@ -203,6 +233,8 @@ async def _post_job(path: str, body: dict[str, Any], poll: float = 1.0) -> dict[
         resp, base = await _post_found(client, base, path, body)
         if resp.status_code == 401:
             raise NvdaVmError("a VM recusou o token (A11Y_MCP_NVDA_TOKEN).")
+        if resp.status_code == 404 and path.startswith("/app/"):
+            raise _old_agent_error()
         if resp.status_code in (400, 409):
             raise NvdaVmError(resp.json().get("erro", resp.text[:200]))
         if resp.status_code != 202:
@@ -211,6 +243,24 @@ async def _post_job(path: str, body: dict[str, Any], poll: float = 1.0) -> dict[
         if result.get("erro"):
             raise NvdaVmError(str(result["erro"]))
         return result
+
+
+async def _get_json(path: str) -> dict[str, Any]:
+    cfg = configured()
+    if cfg is None:
+        raise NvdaVmError(HELP)
+    base, token = cfg
+    headers = {"authorization": f"Bearer {token}"}
+    async with httpx.AsyncClient(headers=headers, timeout=15) as client:
+        resp, _ = await _get_found(client, base, path)
+        if resp.status_code == 401:
+            raise NvdaVmError("a VM recusou o token (A11Y_MCP_NVDA_TOKEN).")
+        if resp.status_code == 404 and path.startswith("/app/"):
+            raise _old_agent_error()
+        if resp.status_code != 200:
+            raise NvdaVmError(f"a VM devolveu {resp.status_code}: {resp.text[:200]}")
+        data: dict[str, Any] = resp.json()
+        return data
 
 
 async def session_open(url: str, silence: str | None = None, poll: float = 1.0) -> dict[str, Any]:
@@ -229,3 +279,48 @@ async def session_command(command: dict[str, Any], poll: float = 1.0) -> dict[st
 
 async def session_close(poll: float = 1.0) -> dict[str, Any]:
     return await _post_job("/sessao/fechar", {}, poll)
+
+
+async def vm_health() -> dict[str, Any]:
+    return await _get_json("/saude")
+
+
+async def app_windows() -> dict[str, Any]:
+    return await _get_json("/app/janelas")
+
+
+async def app_open(
+    *,
+    window_title: str = "",
+    app_name: str = "",
+    hwnd: int = 0,
+    command: str = "",
+    args: list[str] | None = None,
+    cwd: str = "",
+    silence: str | None = None,
+    poll: float = 1.0,
+) -> dict[str, Any]:
+    body: dict[str, Any] = {}
+    if window_title:
+        body["window_title"] = window_title
+    if app_name:
+        body["app_name"] = app_name
+    if hwnd:
+        body["hwnd"] = hwnd
+    if command:
+        body["command"] = command
+    if args:
+        body["args"] = list(args)
+    if cwd:
+        body["cwd"] = cwd
+    if silence is not None:
+        body["silencio"] = silence
+    return await _post_job("/app/abrir", body, poll)
+
+
+async def app_command(command: dict[str, Any], poll: float = 1.0) -> dict[str, Any]:
+    return await _post_job("/app/comando", dict(command), poll)
+
+
+async def app_close(poll: float = 1.0) -> dict[str, Any]:
+    return await _post_job("/app/fechar", {}, poll)

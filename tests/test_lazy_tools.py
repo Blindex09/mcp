@@ -38,7 +38,15 @@ async def test_every_tool_is_still_registered_and_reachable_by_search():
 
     everything = [t for t in await mcp.list_tools() if t.name not in lazy_tools.CORE]
     assert len(everything) > 50
-    for query, expected in (("nvda speech", "a11y_nvda_speech"), ("contrast ratio", "a11y_contrast"), ("verify code", "a11y_verify_code"), ("tab order", "a11y_tab_order"), ("crawl site pages", "a11y_crawl")):
+    for query, expected in (
+        ("nvda speech", "a11y_nvda_speech"),
+        ("nvda app electron python vm", "a11y_nvda_app_open"),
+        ("nvda desktop app read", "a11y_nvda_app_read"),
+        ("contrast ratio", "a11y_contrast"),
+        ("verify code", "a11y_verify_code"),
+        ("tab order", "a11y_tab_order"),
+        ("crawl site pages", "a11y_crawl"),
+    ):
         assert expected in [t.name for t in lazy_tools.rank(query, everything)], query
     assert [t.name for t in lazy_tools.rank("a11y_dossier,a11y_act", everything)] == ["a11y_dossier", "a11y_act"]
 

@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { criarServidor } from "./agent.mjs";
+import { abrirSessaoApp, validarComandoApp, validarPedidoAbrirApp, validarTeclaApp } from "../app_sessao.mjs";
 import { abrirSessao, validarComando } from "../sessao.mjs";
 import { esperarFalaAssentar, percorrer, settingsDeSilencio, validarAtalhos, validarTeclas, validarUrl } from "../walk.mjs";
 
@@ -249,4 +250,151 @@ test("tecla: celulas de tabela (Ctrl+Alt+setas), visitados e contêiner usam os 
   };
   for (const t of ["Ctrl+Alt+ArrowDown", "ctrl+alt+up", "Ctrl+Alt+ArrowRight", "Ctrl+Alt+ArrowLeft", "V", "Shift+U", ",", "Shift+,"]) await executarTeclaNvda(nvda, t);
   assert.deepEqual(feitos, ["ROW+", "ROW-", "COL+", "COL-", "V+", "U-", "SAI", "ENTRA"]);
+});
+
+
+test("app_sessao: validacao bloqueia metacharacters, atalhos de sistema e exige autorizacao para mutacoes", () => {
+  assert.throws(() => validarPedidoAbrirApp({}), /window_title/);
+  assert.throws(() => validarPedidoAbrirApp({ command: "python & calc.exe" }), /command invalido/);
+  assert.equal(validarTeclaApp("NVDA+Tab"), "NVDA+Tab");
+  assert.equal(validarTeclaApp("Shift+Tab"), "Shift+Tab");
+  for (const ruim of ["Alt+F4", "Alt+Tab", "Win+R", "Ctrl+Alt+Delete", "Control+Shift+Escape"]) {
+    assert.throws(() => validarTeclaApp(ruim), /bloquead/);
+  }
+  assert.throws(() => validarComandoApp({ acao: "ativar" }), /autorizado=true/);
+  assert.throws(() => validarComandoApp({ acao: "digitar", texto: "oi" }), /autorizado=true/);
+});
+
+test("app_sessao: anexa em janela Electron/Python existente, exige foco no app (com dialogo do mesmo PID) e preserva app ao fechar", async () => {
+  let fg = 9001;
+  let falas = [];
+  let encerrou = false;
+  const comandos = [];
+  const win32 = {
+    listWindows: async () => [
+      { hwnd: 10, pid: 100, app_name: "nvda.exe", class_name: "wxWindowNR", title: "Visualizador da Fala", minimized: false },
+      { hwnd: 20, pid: 200, app_name: "LuminaAI.exe", class_name: "Chrome_WidgetWin_1", title: "Lumina AI", minimized: false },
+    ],
+    focusWindow: async (hwnd) => { fg = hwnd; falas = ["Lumina AI janela"]; return { focused: true }; },
+    checkForeground: async (hwnd, pid) => ({ alive: true, in_foreground: fg === hwnd || (fg === 999 && pid === 200), title: "Lumina AI" }),
+    fechar: async () => {},
+  };
+  const nvda = {
+    keyboardCommands: { reportFocus: "CMD_FOCUS", exitFocusMode: "ESC" },
+    start: async () => {},
+    stop: async () => {},
+    clearSpokenPhraseLog: async () => { falas = []; },
+    spokenPhraseLog: async () => falas,
+    perform: async (c) => { comandos.push(["perform", c]); falas = ["foco atual"]; },
+    press: async (k) => { comandos.push(["press", k]); falas = [`fala ${k}`]; },
+    act: async () => { falas = ["ativado"]; },
+    type: async (t) => { falas = [`digitado ${t}`]; },
+  };
+  const sessao = await abrirSessaoApp({ window_title: "Lumina AI" }, {
+    nvda,
+    win32,
+    pause: async () => {},
+    encerrarProcesso: async () => { encerrou = true; },
+  });
+  assert.equal(sessao.info.janela_alvo, "Lumina AI");
+  fg = 999; // dialogo filho do mesmo PID deve passar
+  const step = await sessao.executar({ acao: "tecla", tecla: "NVDA+Tab" });
+  assert.deepEqual(comandos[0], ["perform", "CMD_FOCUS"]);
+  assert.equal(step.passos[0].fala, "foco atual");
+
+  fg = 301; // foco fugiu para outra janela: aborta sem enviar tecla
+  await assert.rejects(() => sessao.executar({ acao: "tab" }), /foco saiu/);
+  const fechado = await sessao.fechar();
+  assert.deepEqual(fechado, { fechada: true, aplicativo_encerrado: false, erroAoParar: null });
+  assert.equal(encerrou, false);
+});
+
+test("app_sessao: inicia aplicativo Python/Electron ignorando console e encerra processo ao fechar", async () => {
+  let antes = true;
+  let encerradoPid = null;
+  const win32 = {
+    listWindows: async () => antes
+      ? [{ hwnd: 1, pid: 10, app_name: "WindowsTerminal.exe", class_name: "CASCADIA", title: "Terminal", minimized: false }]
+      : [
+          { hwnd: 1, pid: 10, app_name: "WindowsTerminal.exe", class_name: "CASCADIA", title: "Terminal", minimized: false },
+          { hwnd: 2, pid: 20, app_name: "conhost.exe", class_name: "ConsoleWindowClass", title: "python.exe", minimized: false },
+          { hwnd: 3, pid: 30, app_name: "python.exe", class_name: "TkTopLevel", title: "Janela Python", minimized: false },
+        ],
+    focusWindow: async () => ({ focused: true }),
+    checkForeground: async () => ({ alive: true, in_foreground: true, title: "Janela Python" }),
+    fechar: async () => {},
+  };
+  let falas = [];
+  const nvda = {
+    keyboardCommands: {},
+    start: async () => {},
+    stop: async () => {},
+    clearSpokenPhraseLog: async () => { falas = []; },
+    spokenPhraseLog: async () => falas,
+    press: async () => { falas = ["Botao"]; },
+  };
+  const sessao = await abrirSessaoApp({ command: "python", args: ["app.py"] }, {
+    nvda,
+    win32,
+    pause: async () => { antes = false; },
+    spawnApp: async () => ({ pid: 30, on: () => {}, stderr: { on: () => {} } }),
+    encerrarProcesso: async (pid) => { encerradoPid = pid; },
+  });
+  assert.equal(sessao.info.hwnd, 3);
+  assert.equal(sessao.info.lancado, true);
+  const fechado = await sessao.fechar();
+  assert.equal(fechado.aplicativo_encerrado, true);
+  assert.equal(encerradoPid, 30);
+});
+
+test("agente HTTP: rotas /saude, /app/janelas, /app/abrir, /app/comando, /app/fechar e exclusao mutua com sessao web", async () => {
+  let appAberta = false;
+  let serv;
+  serv = criarServidor({
+    token: TOKEN,
+    executar: async () => ({}),
+    abrirSessao: async () => ({ info: {}, executar: async () => ({}), fechar: async () => ({ fechada: true }) }),
+    validarComando,
+    validarComandoApp,
+    listarJanelasApp: async () => [{ hwnd: 42, pid: 420, app_name: "electron.exe", title: "App" }],
+    abrirSessaoApp: async () => {
+      appAberta = true;
+      return {
+        info: { janela_alvo: "App", app_name: "electron.exe", hwnd: 42, lancado: false, falas_iniciais: ["App"], fala: "App" },
+        executar: async (c) => ({ passos: [{ passo: 1, fala: `ok:${c.acao}` }], parou_por: "quantidade", continua: false }),
+        fechar: async () => { appAberta = false; return { fechada: true, aplicativo_encerrado: false }; },
+      };
+    },
+  });
+  await new Promise((r) => serv.listen(0, "127.0.0.1", r));
+  const base = `http://127.0.0.1:${serv.address().port}`;
+  const req = (caminho, { metodo = "GET", corpo } = {}) =>
+    fetch(base + caminho, {
+      method: metodo,
+      headers: { authorization: `Bearer ${TOKEN}`, "content-type": "application/json" },
+      body: corpo === undefined ? undefined : JSON.stringify(corpo),
+    });
+
+  const saude = await (await req("/saude")).json();
+  assert.equal(saude.suporta_apps, true);
+  const janelas = await (await req("/app/janelas")).json();
+  assert.equal(janelas.janelas[0].hwnd, 42);
+
+  const rAbrir = await req("/app/abrir", { metodo: "POST", corpo: { window_title: "App" } });
+  assert.equal(rAbrir.status, 202);
+  const { id: idAbrir } = await rAbrir.json();
+  await new Promise((r) => setTimeout(r, 20));
+  const fimAbrir = await (await req(`/percorrer/${idAbrir}`)).json();
+  assert.equal(fimAbrir.resultado.aberta, true);
+  assert.equal(appAberta, true);
+
+  // nao pode abrir sessao web enquanto sessao de aplicativo estiver aberta
+  const rWeb = await req("/sessao/abrir", { metodo: "POST", corpo: { url: "http://exemplo.com" } });
+  assert.equal(rWeb.status, 409);
+
+  const rFechar = await req("/app/fechar", { metodo: "POST", corpo: {} });
+  assert.equal(rFechar.status, 202);
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(appAberta, false);
+  serv.close();
 });

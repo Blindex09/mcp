@@ -406,3 +406,127 @@ async def test_live_region_change_is_recorded_once_not_once_per_mutation_record(
         assert [a["text"] for a in r["announcements"]] == ["Feito"]
     finally:
         await SESSION.close()
+
+
+def _start_strict_csp_server():
+    import http.server
+    import threading
+
+    class _Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path == "/app.css":
+                body = b".box{width:110px;height:22px;overflow:hidden;white-space:nowrap;font:14px/1.2 sans-serif}"
+                ctype = "text/css; charset=utf-8"
+            else:
+                body = (
+                    b"<!doctype html><html lang='pt'><head><title>CSP Sessao</title>"
+                    b"<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; script-src 'self'; style-src 'self'\">"
+                    b"<link rel='stylesheet' href='/app.css'></head><body><main><h1>Tela</h1>"
+                    b"<div class='box'>Texto que cabe</div><img src='x.png'></main></body></html>"
+                )
+                ctype = "text/html; charset=utf-8"
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args, **kwargs):
+            return
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv, f"http://127.0.0.1:{srv.server_address[1]}/index.html"
+
+
+async def test_session_stress_text_spacing_and_annotated_screenshot_work_under_strict_csp():
+    srv, page_url = _start_strict_csp_server()
+    try:
+        await SESSION.open(page_url)
+        res = await SESSION.stress("text_spacing")
+        assert res["kind"] == "text_spacing" and res["clipped_before"] == 0 and res["newly_clipped_with_user_spacing"]
+        img = await SESSION.screenshot(annotate=True)
+        assert len(img) > 100 and SESSION.last_annotation is not None
+        assert SESSION.last_annotation["violations"] >= 1
+    finally:
+        await SESSION.close()
+        srv.shutdown()
+
+
+async def test_session_cdp_attach_runs_audit_and_stress_and_disconnects_without_killing_app(tmp_path):
+    import asyncio
+    import socket
+    import time
+
+    import httpx
+    from playwright.async_api import async_playwright
+
+    srv, page_url = _start_strict_csp_server()
+
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        cdp_port = sock.getsockname()[1]
+
+    async with async_playwright() as pw:
+        exe = pw.chromium.executable_path
+
+    proc = await asyncio.create_subprocess_exec(
+        exe,
+        "--headless",
+        "--disable-gpu",
+        "--disable-extensions",
+        f"--remote-debugging-port={cdp_port}",
+        f"--user-data-dir={tmp_path / 'cdp-profile'}",
+        "--no-first-run",
+        "--no-default-browser-check",
+        "about:blank",
+        stdout=asyncio.subprocess.DEVNULL,
+        stderr=asyncio.subprocess.DEVNULL,
+    )
+    try:
+        cdp_base = f"http://127.0.0.1:{cdp_port}"
+        deadline = time.monotonic() + 15.0
+        ready = False
+        async with httpx.AsyncClient(timeout=1.0) as client:
+            while time.monotonic() < deadline:
+                try:
+                    r = await client.get(f"{cdp_base}/json/version")
+                    if r.status_code == 200:
+                        ready = True
+                        break
+                except (httpx.HTTPError, ValueError):
+                    pass
+                await asyncio.sleep(0.1)
+        assert ready, "Chromium CDP nao subiu a tempo"
+
+        # Simula o aplicativo externo ja aberto na pagina com CSP estrita antes de conectar a sessao MCP
+        async with async_playwright() as pw:
+            ext_browser = await pw.chromium.connect_over_cdp(cdp_base)
+            ext_page = ext_browser.contexts[0].pages[0]
+            await ext_page.goto(page_url, wait_until="load")
+            await ext_browser.close()
+
+        opened = await SESSION.open(cdp_url=cdp_base, target_filter="index.html")
+        assert opened["attached_cdp"] is True and page_url in opened["opened"]
+        axe_res = await audit.run_axe_on_page(SESSION.page, cdp=SESSION.cdp)
+        assert "image-alt" in {v["id"] for v in axe_res["violations"]}
+        spacing = await SESSION.stress("text_spacing")
+        assert spacing["kind"] == "text_spacing" and spacing["newly_clipped_with_user_spacing"]
+        reflow = await SESSION.stress("reflow_320")
+        assert reflow["kind"] == "reflow_320"
+        dossier = await SESSION.dossier()
+        assert dossier["title"] == "CSP Sessao"
+        closed = await SESSION.close()
+        assert closed is True
+        await asyncio.sleep(0.2)
+        assert proc.returncode is None  # desconectou sem encerrar o processo do aplicativo
+    finally:
+        await SESSION.close()
+        if proc.returncode is None:
+            proc.terminate()
+            await asyncio.sleep(0.3)
+            if proc.returncode is None:
+                proc.kill()
+            await proc.wait()
+        srv.shutdown()

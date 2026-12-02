@@ -1,14 +1,18 @@
-// Servidor que roda DENTRO da maquina virtual: recebe "percorra esta pagina com o NVDA" e devolve a fala em texto.
+// Servidor que roda DENTRO da maquina virtual: recebe "percorra esta pagina ou aplicativo com o NVDA" e devolve a fala em texto.
 // So aceita quem mandar o token. Um trabalho por vez. O pedido e' aceito na hora e consultado depois: nenhuma
 // chamada fica presa num relogio fixo, e um pedido lento nunca e' repetido (repetir religaria o NVDA).
 //
 //   POST /percorrer        {url, tabs, leituras, atalhos, teclas, silencio}  ->  202 {id}
 //   GET  /percorrer/<id>   ->  {estado: "executando"|"concluido", passos, resultado?}
-//   GET  /saude            ->  {ok, ocupado}
+//   GET  /app/janelas      ->  {ok, janelas}
+//   POST /app/abrir|comando|fechar
+//   GET  /saude            ->  {ok, ocupado, sessao_web, sessao_app, suporta_apps}
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { createServer } from "node:http";
 import { pathToFileURL } from "node:url";
+import { abrirSessaoApp as abrirSessaoAppReal, validarComandoApp as validarComandoAppReal, validarPedidoAbrirApp } from "../app_sessao.mjs";
 import { abrirSessao as abrirSessaoReal, validarComando as validarComandoReal } from "../sessao.mjs";
+import { criarPonteWin32 } from "../win32_bridge.mjs";
 import {
   LIMITES,
   carregarDependencias,
@@ -66,15 +70,33 @@ function validarPedido(corpo, silencioPadrao) {
   return pedido;
 }
 
-export function criarServidor({ token, executar, abrirSessao, validarComando, ociosoMs = 600_000, silencioPadrao = "volume" }) {
+export function criarServidor({
+  token,
+  executar,
+  abrirSessao,
+  validarComando,
+  listarJanelasApp,
+  abrirSessaoApp,
+  validarComandoApp,
+  ociosoMs = 600_000,
+  silencioPadrao = "volume",
+}) {
   if (!token || token.length < 16) throw new Error("token curto demais: use pelo menos 16 caracteres");
   const trabalhos = new Map();
   let ocupado = false;
-  let sessao = null; // sessao do NVDA aberta (uma por vez); fecha sozinha se ficar ociosa
+  let sessao = null; // sessao web do NVDA aberta (uma por vez)
+  let appSessao = null; // sessao de aplicativo desktop/Electron/Python aberta (uma por vez)
   let relogio = null;
   const armarRelogio = () => {
     clearTimeout(relogio);
-    relogio = setTimeout(async () => { const s = sessao; sessao = null; try { await s?.fechar(); } catch { /* melhor esforco */ } }, ociosoMs);
+    relogio = setTimeout(async () => {
+      const s = sessao;
+      const a = appSessao;
+      sessao = null;
+      appSessao = null;
+      try { await s?.fechar(); } catch { /* melhor esforco */ }
+      try { await a?.fechar(); } catch { /* melhor esforco */ }
+    }, ociosoMs);
     relogio.unref?.();
   };
   const iniciarTrabalho = (res, tarefa, depois) => {
@@ -98,12 +120,64 @@ export function criarServidor({ token, executar, abrirSessao, validarComando, oc
       }
       const caminho = new URL(req.url, "http://x").pathname;
 
-      if (req.method === "GET" && caminho === "/saude") return responder(res, 200, { ok: true, ocupado });
+      if (req.method === "GET" && caminho === "/saude") {
+        return responder(res, 200, {
+          ok: true,
+          ocupado,
+          sessao_web: Boolean(sessao),
+          sessao_app: Boolean(appSessao),
+          suporta_apps: Boolean(abrirSessaoApp),
+        });
+      }
+
+      if (req.method === "GET" && caminho === "/app/janelas" && listarJanelasApp) {
+        const janelas = await listarJanelasApp();
+        return responder(res, 200, { ok: true, janelas });
+      }
+
+      if (req.method === "POST" && caminho.startsWith("/app/") && abrirSessaoApp) {
+        const corpo = await lerCorpo(req);
+        if (ocupado) return responder(res, 409, { erro: "ja ha um teste em andamento nesta VM" });
+        if (caminho === "/app/abrir") {
+          if (sessao) return responder(res, 409, { erro: "ha uma sessao web aberta nesta VM; feche com a11y_nvda_close antes" });
+          if (appSessao) return responder(res, 409, { erro: "ja ha uma sessao de aplicativo aberta nesta VM; feche antes" });
+          let pedido;
+          try {
+            pedido = validarPedidoAbrirApp(corpo, silencioPadrao);
+          } catch (e) {
+            return responder(res, 400, { erro: e.message });
+          }
+          return iniciarTrabalho(res, async () => {
+            appSessao = await abrirSessaoApp(pedido);
+            armarRelogio();
+            return { aberta: true, ...appSessao.info };
+          });
+        }
+        if (!appSessao) return responder(res, 409, { erro: "nao ha sessao de aplicativo aberta nesta VM; chame /app/abrir primeiro" });
+        if (caminho === "/app/comando") {
+          let comando;
+          try {
+            comando = (validarComandoApp ?? validarComandoAppReal)(corpo);
+          } catch (e) {
+            return responder(res, 400, { erro: e.message });
+          }
+          armarRelogio();
+          return iniciarTrabalho(res, (avanco) => appSessao.executar(comando, avanco), armarRelogio);
+        }
+        if (caminho === "/app/fechar") {
+          clearTimeout(relogio);
+          const atual = appSessao;
+          appSessao = null;
+          return iniciarTrabalho(res, () => atual.fechar());
+        }
+        return responder(res, 404, { erro: "rota desconhecida" });
+      }
 
       if (req.method === "POST" && caminho.startsWith("/sessao/") && abrirSessao) {
         const corpo = await lerCorpo(req);
         if (ocupado) return responder(res, 409, { erro: "ja ha um teste em andamento nesta VM" });
         if (caminho === "/sessao/abrir") {
+          if (appSessao) return responder(res, 409, { erro: "ha uma sessao de aplicativo aberta nesta VM; feche antes de abrir sessao web" });
           if (sessao) return responder(res, 409, { erro: "ja ha uma sessao aberta; feche antes de abrir outra" });
           let pedido;
           try { pedido = { url: validarUrl(corpo.url), silencio: corpo.silencio === undefined ? silencioPadrao : corpo.silencio }; settingsDeSilencio(pedido.silencio); } catch (e) { return responder(res, 400, { erro: e.message }); }
@@ -126,7 +200,7 @@ export function criarServidor({ token, executar, abrirSessao, validarComando, oc
       }
 
       if (req.method === "POST" && caminho === "/percorrer") {
-        if (sessao) return responder(res, 409, { erro: "ha uma sessao aberta nesta VM; feche antes de percorrer" });
+        if (sessao || appSessao) return responder(res, 409, { erro: "ha uma sessao aberta nesta VM; feche antes de percorrer" });
         const corpo = await lerCorpo(req);
         let pedido;
         try {
@@ -167,7 +241,17 @@ async function iniciar() {
   const endereco = process.env.NVDA_AGENT_HOST ?? "0.0.0.0";
   const silencioPadrao = process.env.NVDA_SILENCIO === "" ? null : (process.env.NVDA_SILENCIO ?? "volume");
   const deps = await carregarDependencias();
-  const servidor = criarServidor({ token, silencioPadrao, executar: (pedido, aoAvancar) => percorrer(pedido, deps, aoAvancar), abrirSessao: (pedido) => abrirSessaoReal(pedido, deps), validarComando: validarComandoReal });
+  const win32 = process.platform === "win32" ? criarPonteWin32() : null;
+  const servidor = criarServidor({
+    token,
+    silencioPadrao,
+    executar: (pedido, aoAvancar) => percorrer(pedido, deps, aoAvancar),
+    abrirSessao: (pedido) => abrirSessaoReal(pedido, deps),
+    validarComando: validarComandoReal,
+    listarJanelasApp: win32 ? () => win32.listWindows() : null,
+    abrirSessaoApp: win32 ? (pedido) => abrirSessaoAppReal(pedido, { ...deps, win32, silencioPadrao }) : null,
+    validarComandoApp: validarComandoAppReal,
+  });
   servidor.listen(porta, endereco, () => console.log(`agente do NVDA em http://${endereco}:${porta} (silencio padrao: ${silencioPadrao ?? "nenhum"})`));
 }
 

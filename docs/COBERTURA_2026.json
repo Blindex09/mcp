@@ -1,5 +1,5 @@
 {
-  "data": "2026-11-24T20:51:07+00:00",
+  "data": "2026-12-02T03:41:28+00:00",
   "resultados": [
     {
       "conceito": "Regra 8: nenhum relogio fixo corta trabalho",
@@ -19,7 +19,7 @@
     {
       "conceito": "Laco agentico com ferramentas tipadas",
       "estado": "COBERTO",
-      "evidencia": "67 de 67 ferramentas com esquema de entrada e descricao pelo protocolo MCP"
+      "evidencia": "72 de 72 ferramentas com esquema de entrada e descricao pelo protocolo MCP"
     },
     {
       "conceito": "Aprovacao antes de acao com efeito (guardrail na chamada de ferramenta)",

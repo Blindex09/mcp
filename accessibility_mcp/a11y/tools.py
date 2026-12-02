@@ -139,9 +139,13 @@ def register(mcp: Any) -> None:
         browser: str = "chromium",
         color_scheme: str = "",
         locale: str = "",
+        use_session: bool = False,
     ) -> str:
-        """Run an automated axe-core WCAG audit in headless Chromium. Provide EITHER url
-        (http/https only) OR html (a full HTML string). level: A | AA | AAA. browser: chromium | firefox | webkit (installed automatically on first use).
+        """Run an automated axe-core WCAG audit in headless Chromium (or on the currently open session page).
+        Provide EITHER url (http/https only) OR html (a full HTML string), OR set use_session=True to audit the
+        open a11y_open session in its current navigated state (SPA screen, modal, or CDP-attached Electron app;
+        do not pass url or html when use_session=True).
+        level: A | AA | AAA. browser: chromium | firefox | webkit (installed automatically on first use).
         color_scheme: light | dark (optional; emulates prefers-color-scheme, so contrast in the dark theme is audited too).
         locale: '' (default English) | 'pt-BR' (axe-core messages translated to Portuguese).
         Returns violations sorted by impact, items needing manual review, and pass count. It also writes one step to the session trace
@@ -149,6 +153,18 @@ def register(mcp: Any) -> None:
         Automated checks catch only part of WCAG - always follow up with keyboard and
         screen-reader testing (see a11y_get_reference "audit-checklist")."""
         try:
+            if use_session:
+                if url or html:
+                    return _json({"error": "com use_session=true nao informe url nem html; a auditoria roda na pagina atualmente aberta na sessao"})
+                from .session import SESSION, SessionError
+
+                try:
+                    async with SESSION.lock:
+                        page = SESSION._need()
+                        result = await audit.run_axe_on_page(page, level=level, locale=locale or None, cdp=SESSION.cdp)
+                        return _json(evidence.with_step(result, evidence.axe(result, page.url, level)))
+                except SessionError as e:
+                    return _json({"error": str(e)})
             result = await audit.run_axe(url or None, html or None, level, browser, color_scheme or None, locale or None)
             return _json(evidence.with_step(result, evidence.axe(result, url or "(html)", level)))
         except Exception as e:  # noqa: BLE001 - fronteira da ferramenta: devolve erro ao cliente

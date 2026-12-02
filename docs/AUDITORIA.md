@@ -118,3 +118,16 @@ Listas de reprodução nativas no DOCX/PDF; validação XLSX genérica separada 
 
 
 30/10/2026 — Relatórios com percurso visual e orientação proposta de leitor de tela, separados dos percursos executados. Novo argumento nos achados e no contexto de relatórios; rótulo de não execução explícito em XLSX/DOCX/PDF. Ver docs/modules/relatorios_qa_acessibilidade.md e percursos_leitor_evidencias.json para testes, avaliação e limites. Entrega BlindHelp atualizada nos três nomes principais em C:\relatórioss.
+
+02/12/2026 — Orientação: o mypy falha com INTERNAL ERROR
+
+Sintoma: mypy 2.3.1 terminava com INTERNAL ERROR apontando um arquivo de stubs do próprio mypy (zipimport.pyi) e, no traceback (--show-traceback), AttributeError: attribute 'is_protocol' of 'TypeInfo' undefined, sem analisar o código do projeto.
+
+Causa provada: o cache incremental (.mypy_cache) estava corrompido. O mesmo comando, na mesma versão, falhou com o cache do projeto e passou com um cache novo em outra pasta (--cache-dir) e com --no-incremental. Por que o cache ficou corrompido NÃO está provado; a hipótese é uma execução interrompida. Uma cópia do cache corrompido ficou guardada fora do projeto na hora da investigação.
+
+O que fazer: se o mypy falhar com INTERNAL ERROR num arquivo de stubs, antes de procurar defeito no código, apague a pasta .mypy_cache (o git a ignora) e rode mypy de novo. Para confirmar a causa sem apagar nada, rode com --cache-dir apontando para uma pasta vazia.
+
+Segunda causa, separada: avisos "Library stubs not installed for openpyxl..." (import-untyped) em report_artifacts.py significam que types-openpyxl, declarado nas dependências de desenvolvimento do pyproject.toml, não está instalado no ambiente. Instale com pip install "types-openpyxl>=3.1.5" (ou o conjunto de desenvolvimento do projeto). Não exige mudança de código.
+
+Verificação: com o cache limpo e types-openpyxl instalado, mypy passou em 46 arquivos. Nenhuma mudança de código, de guia ou de ferramenta.
+

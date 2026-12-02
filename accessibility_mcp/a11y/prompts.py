@@ -33,10 +33,10 @@ def texto_a11y_review(url: str, focus: str = "components, keyboard and screen re
 Steps:
 1. a11y_open(url, persona="keyboard") for the keyboard flow, then other personas as needed (screen_reader, low_vision, mobile_touch, forced_colors, reduced_motion; color_scheme=dark). Local dev sites run with approval off; on other sites changes are held for the person's answer.
 2. Map the page: a11y_page_map (headings, landmarks, images, links, forms, tables, lists, live regions, reading order) and a11y_aria_snapshot. Run a11y_audit (axe) for the automated part.
-3. a11y_dossier: for each important interactive element decide what it REALLY is in this site (button, link, combobox, menu, tab, dialog trigger...). Then prove it with a11y_probe(kind=...) using the matching kind: tab_walk, focus_obscured, target_size, dialog, disclosure, menu, tabs, combobox, listbox, tree, tooltip, form_errors, status_update, route_change. Use a11y_act and a11y_reach for anything the probes do not cover.
+3. a11y_dossier: for each important interactive element decide what it REALLY is in this site (button, link, combobox, menu, tab, dialog trigger...). Then prove it with a11y_probe(kind=...) using the matching kind: tab_walk, focus_obscured, target_size, dialog, disclosure, menu, tabs, combobox, listbox, tree, tooltip, slider, sortable_table, carousel, form_errors, status_update, route_change. Use a11y_act and a11y_reach for anything the probes do not cover.
 4. a11y_stress (reflow_320, text_spacing), a11y_focus_style, a11y_design_tokens and a11y_screenshot for the visual side; try a fix with a11y_preview_css before recommending it, inside the site's own design scale.
 5. Record each confirmed problem with a11y_finding (claim, WCAG criterion, severity, target, evidence_steps from a11y_trace). Without valid evidence it stays "cantTell".
-6. a11y_report(format="json") to keep the run; use format "earl" or "sarif" if the person wants a file. Save lessons with a11y_learn when you learned something reusable.
+6. Before closing, call a11y_coverage (what was and was NOT covered: say it in the report) and a11y_lint_report (what a reviewer would flag in the findings), and fix what they point at. Then a11y_report(format="json") to keep the run; use format "earl" or "sarif" if the person wants a file. Save lessons with a11y_learn when you learned something reusable.
 7. a11y_close when done.
 
 {REGRAS}"""

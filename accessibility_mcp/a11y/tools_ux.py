@@ -231,7 +231,7 @@ def register_ux(mcp: Any) -> None:
         opens it) | disclosure (accordion/FAQ/nav submenu button) | menu (menu button) | tabs (target = any tab) | combobox (target = the field) |
         form_errors (submits the form by keyboard and measures error marking, description, focus, announcement; target = submit button or field) |
         route_change (activates a link/button and measures title, focus and announcement of the new screen) |
-        listbox (APG listbox; target = the list or an option) | tree (APG tree view; target = the tree or an item) | tooltip (APG tooltip; target = the control) |
+        listbox (APG listbox; target = the list or an option) | tree (APG tree view; target = the tree or an item) | tooltip (APG tooltip; target = the control) | slider (APG slider, input range or role=slider; target = the control) | sortable_table (APG sortable table; target = the sort button inside the column header) | carousel (APG carousel; target = the next or previous slide control) |
         status_update (activates a button and measures whether the change reaches someone who cannot see it: pre-existing live region or moved focus). target: dossier id or 'css:<selector>'.
         container: optional CSS selector of the dialog for kind=dialog. Contract probes return checks with expected (WAI-ARIA Authoring Practices) x
         observed x met (true | false | null = could not measure, not a pass). YOU decide what the component really is and whether a deviation hurts.
@@ -371,7 +371,7 @@ def register_ux(mcp: Any) -> None:
         reproduction_steps_screen_reader_proposed: list[str] | None = None,
         screen: str = "", observed_code: str = "", fixed_code: str = "", design_impact: str = "", from_patches: bool = False,
     ) -> str:
-        """Record a confirmed finding with evidence and a precise location. Write claim and recommendation in simple natural language.
+        """Record a confirmed finding with evidence and a precise location. design_impact is REQUIRED whenever the finding carries a fix (fixed_code or from_patches=true): the call is refused without it. Write claim and recommendation in simple natural language.
         REPORT TEMPLATE (the same data feeds the xlsx, docx and pdf; fill every part from what was really done): screen = name of the screen or step where
         it happens (one xlsx sheet and one docx/pdf section per screen; "Todas as telas" for what repeats everywhere); reproduction_steps_visual (+ _keyboard) =
         steps for a person who SEES the screen (low vision or accessibility QA); reproduction_steps_screen_reader = steps for a person who really uses a screen
@@ -419,6 +419,9 @@ def register_ux(mcp: Any) -> None:
                         return _json({"error": "from_patches=true precisa de correcoes ativas: use a11y_source_of para achar o codigo, a11y_try_patch para testar a troca e so entao registre o achado"})
                     observed_code = "\n\n".join(f"JS/CSS, {p['asset']}:\n{p['old']}" for p in SESSION.patches)
                     fixed_code = "\n\n".join(f"JS/CSS, {p['asset']}:\n{p['new']}" for p in SESSION.patches)
+                if fixed_code.strip() and not design_impact.strip():
+                    # quem decide se a correcao muda o que a pessoa ve e' o modelo, pelo significado; o servidor so exige que ele diga (contrato do campo)
+                    return _json({"error": "design_impact e' obrigatorio quando o achado traz uma correcao (fixed_code ou from_patches): diga \"Nenhum\" se a correcao e' invisivel, ou \"Visual minimo: <o que muda, de qual valor para qual>\" dentro da paleta e da estrutura do site. Se o criterio nao pode ser cumprido sem mudanca visivel, diga isso aqui. Registre o achado de novo com o campo preenchido"})
                 page = SESSION._need()
                 if target and target.startswith("css:") and target not in SESSION.elements_seen:
                     # o relatorio nunca sai com "elemento nao identificado": o elemento do alvo e' lido da pagina (qualquer elemento, nao so os do dossie)

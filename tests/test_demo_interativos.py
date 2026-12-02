@@ -10,7 +10,7 @@ import pytest
 DEMO = Path(__file__).resolve().parent.parent / "demo" / "exemplos-leitor-de-tela"
 INTERATIVOS = ["dialogo", "acordeao", "abas", "menu", "combobox", "erros-de-formulario", "mudanca-de-tela"]
 PILHAS = ["pilha-react", "pilha-vue", "pilha-svelte", "pilha-angular"]
-COMPONENTES = ["ajax", "carrossel", "dica", "lista-de-opcoes", "arvore", "tabela-ordenavel", "web-components"]
+COMPONENTES = ["ajax", "carrossel", "dica", "lista-de-opcoes", "arvore", "tabela-ordenavel", "controle-deslizante", "web-components"]
 PAGINAS_VIVAS = ["css", "chat-ia", *COMPONENTES]
 
 

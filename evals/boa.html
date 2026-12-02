@@ -38,6 +38,21 @@
   <p>Folhas inteiras, colheita de primavera.</p>
   <button id="fechar" type="button">Fechar</button>
  </dialog>
+ <h2>Pedidos</h2>
+ <label for="folhas">Quantidade de folhas</label>
+ <input id="folhas" type="range" min="0" max="10" value="5">
+ <table>
+  <caption>Precos dos chas</caption>
+  <thead><tr><th scope="col">Nome</th><th scope="col" id="th-preco" aria-sort="none"><button id="ordenar" type="button">Preco</button></th></tr></thead>
+  <tbody id="corpo"><tr><td>Sencha</td><td>30</td></tr><tr><td>Matcha</td><td>50</td></tr><tr><td>Gyokuro</td><td>80</td></tr></tbody>
+ </table>
+ <section aria-roledescription="carousel" aria-label="Chas em destaque">
+  <div class="sl" role="group" aria-roledescription="slide" aria-label="1 de 3">Cha verde</div>
+  <div class="sl" role="group" aria-roledescription="slide" aria-label="2 de 3" hidden>Cha preto</div>
+  <div class="sl" role="group" aria-roledescription="slide" aria-label="3 de 3" hidden>Cha branco</div>
+  <button id="prox" type="button">Proximo slide</button>
+  <div id="car-st" role="status"></div>
+ </section>
  <h2>Contato</h2>
  <a id="contato" href="#contato">Fale conosco</a>
  <p id="status" role="status"></p>
@@ -53,6 +68,17 @@
  const dlg = document.getElementById('dlg');
  document.getElementById('abrir').addEventListener('click', () => dlg.showModal());
  document.getElementById('fechar').addEventListener('click', () => dlg.close());
+ const th = document.getElementById('th-preco'); let desc = true;
+ document.getElementById('ordenar').addEventListener('click', () => {
+   const corpo = document.getElementById('corpo');
+   [...corpo.rows].sort((a, b) => (a.cells[1].textContent - b.cells[1].textContent) * (desc ? -1 : 1)).forEach((r) => corpo.appendChild(r));
+   th.setAttribute('aria-sort', desc ? 'descending' : 'ascending'); desc = !desc;
+ });
+ const slides = [...document.querySelectorAll('.sl')]; let atual = 0;
+ document.getElementById('prox').addEventListener('click', () => {
+   atual = (atual + 1) % slides.length; slides.forEach((e, i) => { e.hidden = i !== atual; });
+   document.getElementById('car-st').textContent = 'Slide ' + (atual + 1) + ' de ' + slides.length;
+ });
 </script>
 </body>
 </html>

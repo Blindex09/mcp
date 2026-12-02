@@ -266,8 +266,12 @@ async def test_source_of_returns_the_defective_code_from_the_site_and_findings_c
         async with SESSION.lock:
             patched = await SESSION.try_patch("/app.js", real, real.replace('type:"button"', 'type:"button","aria-label":"Escolher destino"'))
         assert patched["hits"] == 1
-        finding = json.loads(await mcp._tool_manager.get_tool("a11y_finding").fn(
+        no_impact = json.loads(await mcp._tool_manager.get_tool("a11y_finding").fn(
             claim="Botão sem nome completo", criterion="2.4.6", severity="moderate", from_patches=True, evidence_steps=str(source["trace_step"]), screen="Home"))
+        assert "design_impact" in no_impact["error"]  # correcao proposta sem dizer o efeito visual: recusado
+        finding = json.loads(await mcp._tool_manager.get_tool("a11y_finding").fn(
+            claim="Botão sem nome completo", criterion="2.4.6", severity="moderate", from_patches=True, evidence_steps=str(source["trace_step"]), screen="Home",
+            design_impact="Nenhum: só acrescenta o nome acessível."))
         details = finding["recorded"]["report_details"]
         assert real in details["code_snippet"] and '"aria-label":"Escolher destino"' in details["fixed_code"]
         assert details["code_verified"] is True and details["fix_tested"] is True

@@ -406,3 +406,96 @@ async def test_tab_walk_does_not_say_a_button_inside_an_open_shadow_root_is_cove
     r = await probe(html, "tab_walk")
     assert [x["name"] for x in r["stops"]] == ["Dentro do shadow"]
     assert r["obscured_stops"] == [], r["obscured_stops"]
+
+
+GOOD_SLIDER_NATIVE = '<label for="v">Volume</label><input type="range" id="v" min="0" max="10" value="5">'
+GOOD_SLIDER_ARIA = """
+<div id="v" role="slider" tabindex="0" aria-label="Volume" aria-valuemin="0" aria-valuemax="10" aria-valuenow="5">5</div>
+<script>
+ const v = document.getElementById('v');
+ const set = (n) => { n = Math.max(0, Math.min(10, n)); v.setAttribute('aria-valuenow', String(n)); v.textContent = String(n); };
+ v.addEventListener('keydown', (e) => {
+   const n = Number(v.getAttribute('aria-valuenow'));
+   const to = {ArrowRight: n + 1, ArrowUp: n + 1, ArrowLeft: n - 1, ArrowDown: n - 1, Home: 0, End: 10}[e.key];
+   if (to !== undefined) { e.preventDefault(); set(to); }
+ });
+</script>"""
+BAD_SLIDER = '<div id="v" style="width:120px;height:12px;background:#ccc" onclick="this.textContent=\'7\'">5</div>'
+BAD_SLIDER_ARIA_NO_KEYS = '<div id="v" role="slider" tabindex="0" aria-valuenow="5">5</div>'
+
+
+@pytest.mark.parametrize("html", [GOOD_SLIDER_NATIVE, GOOD_SLIDER_ARIA])
+async def test_slider_probe_accepts_a_native_range_and_a_keyboard_complete_aria_slider(html):
+    result = await probe(html, "slider", "css:#v")
+    assert result["unmet"] == [], result["checks"]
+    assert {"seta_direita_aumenta", "seta_esquerda_diminui", "home_e_end"} <= set(met(result))
+
+
+async def test_slider_probe_rejects_a_div_without_role_name_or_focus():
+    result = await probe(BAD_SLIDER, "slider", "css:#v")
+    assert met(result)["papel_slider"] is False and met(result)["recebe_foco"] is False
+
+
+async def test_slider_probe_rejects_an_aria_slider_without_limits_or_name():
+    result = await probe(BAD_SLIDER_ARIA_NO_KEYS, "slider", "css:#v")
+    assert met(result)["tem_nome"] is False and met(result)["limites_expostos"] is False
+
+
+SORT_SCRIPT = """
+<script>
+ const th = document.getElementById('th'), body = document.getElementById('b'); let desc = true;
+ document.getElementById('sort').addEventListener('click', () => {
+   const rows = [...body.rows].sort((a, b) => (a.cells[1].textContent - b.cells[1].textContent) * (desc ? -1 : 1));
+   rows.forEach((r) => body.appendChild(r)); th.setAttribute('aria-sort', desc ? 'descending' : 'ascending'); desc = !desc;
+ });
+</script>"""
+TABLE_BODY = '<tbody id="b"><tr><td>Sencha</td><td>30</td></tr><tr><td>Matcha</td><td>50</td></tr><tr><td>Gyokuro</td><td>80</td></tr></tbody></table>'
+GOOD_SORT = '<table><caption>Chas</caption><thead><tr><th scope="col">Nome</th><th scope="col" id="th"><button type="button" id="sort">Preco</button></th></tr></thead>' + TABLE_BODY + SORT_SCRIPT
+BAD_SORT_NO_BUTTON = '<table><caption>Chas</caption><thead><tr><th scope="col">Nome</th><th scope="col" id="th"><span id="sort" style="cursor:pointer">Preco</span></th></tr></thead>' + TABLE_BODY + SORT_SCRIPT
+BAD_SORT_NO_ARIA = GOOD_SORT.replace(" th.setAttribute('aria-sort', desc ? 'descending' : 'ascending');", "")
+
+
+async def test_sortable_table_probe_accepts_a_button_in_the_header_with_aria_sort_that_flips():
+    result = await probe(GOOD_SORT, "sortable_table", "css:#sort")
+    assert result["unmet"] == [], result["checks"]
+    assert met(result)["alterna_sentido"] is True and met(result)["so_uma_coluna_ordenada"] is True
+
+
+async def test_sortable_table_probe_rejects_a_header_that_is_not_a_button():
+    result = await probe(BAD_SORT_NO_BUTTON, "sortable_table", "css:#sort")
+    assert met(result)["controle_e_botao"] is False and met(result)["recebe_foco"] is False
+
+
+async def test_sortable_table_probe_rejects_a_sort_that_never_exposes_aria_sort():
+    result = await probe(BAD_SORT_NO_ARIA, "sortable_table", "css:#sort")
+    assert met(result)["aria_sort_apos_ativar"] is False and met(result)["alterna_sentido"] is False
+
+
+CAROUSEL_SCRIPT = """
+<script>
+ const s = [...document.querySelectorAll('.sl')]; let a = 0;
+ document.getElementById('next').addEventListener('click', () => {
+   a = (a + 1) % s.length; s.forEach((e, i) => { e.hidden = i !== a; });
+   const st = document.getElementById('st'); if (st) st.textContent = 'Slide ' + (a + 1) + ' de ' + s.length;
+ });
+</script>"""
+GOOD_CAROUSEL = ('<section aria-roledescription="carousel" aria-label="Chas em destaque">'
+                 '<div class="sl" role="group" aria-roledescription="slide" aria-label="1 de 3">Slide 1: verde</div>'
+                 '<div class="sl" role="group" aria-roledescription="slide" aria-label="2 de 3" hidden>Slide 2: preto</div>'
+                 '<div class="sl" role="group" aria-roledescription="slide" aria-label="3 de 3" hidden>Slide 3: branco</div>'
+                 '<button type="button" id="next">Proximo slide</button><div role="status" id="st"></div></section>' + CAROUSEL_SCRIPT)
+BAD_CAROUSEL = ('<div><div class="sl">Slide 1: verde</div><div class="sl" hidden>Slide 2: preto</div><div class="sl" hidden>Slide 3: branco</div>'
+                '<button type="button" id="next"></button></div>' + CAROUSEL_SCRIPT)
+
+
+async def test_carousel_probe_accepts_a_marked_carousel_that_announces_the_slide_change():
+    result = await probe(GOOD_CAROUSEL, "carousel", "css:#next")
+    assert result["unmet"] == [], result["checks"]
+    assert met(result)["ativar_troca_o_slide"] is True and met(result)["troca_anunciada"] is True
+
+
+async def test_carousel_probe_rejects_an_unmarked_silent_carousel_with_an_unnamed_control():
+    result = await probe(BAD_CAROUSEL, "carousel", "css:#next")
+    checks = met(result)
+    assert checks["conjunto_marcado"] is False and checks["slides_marcados"] is False and checks["controle_tem_nome"] is False
+    assert checks["troca_anunciada"] is False

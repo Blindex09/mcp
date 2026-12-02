@@ -130,6 +130,24 @@ async def _d_spacing_overlap(s: Session) -> bool:
     return bool(res.get("newly_overlapping_with_user_spacing"))
 
 
+async def _d_slider_div(s: Session) -> bool:
+    from .probes import run_probe
+
+    return "papel_slider" in (await run_probe(s, "slider", "css:#folhas"))["unmet"]
+
+
+async def _d_sort_silent(s: Session) -> bool:
+    from .probes import run_probe
+
+    return "aria_sort_apos_ativar" in (await run_probe(s, "sortable_table", "css:#ordenar"))["unmet"]
+
+
+async def _d_carousel_silent(s: Session) -> bool:
+    from .probes import run_probe
+
+    return "troca_anunciada" in (await run_probe(s, "carousel", "css:#prox"))["unmet"]
+
+
 @dataclass(frozen=True)
 class Mutation:
     name: str
@@ -175,6 +193,14 @@ MUTATIONS: tuple[Mutation, ...] = (
         '<p class="muted">Escolha um cha e adicione ao carrinho.</p>',
         '<div style="height:28px;width:320px"><p class="muted" style="margin:0;line-height:1.2">Escolha um cha e adicione ao carrinho.</p></div><p style="margin:0">Entrega rapida em todo o pais.</p>',
     )), _d_spacing_overlap, "texto que passa a sobrepor outro com espacamento 1.4.12"),
+    Mutation("slider_vira_div", frozenset({"2.1.1", "4.1.2"}), ("controle deslizante", "slider", "quantidade", "teclado"), _swap((
+        '<input id="folhas" type="range" min="0" max="10" value="5">',
+        '<div id="folhas" style="width:160px;height:24px;background:#ccc"></div>',
+    )), _d_slider_div, "controle deslizante que e uma div sem papel, valor nem teclado"),
+    Mutation("ordenacao_sem_aria_sort", frozenset({"4.1.2"}), ("ordenar", "aria-sort", "tabela", "preco"), _swap(
+        ("   th.setAttribute('aria-sort', desc ? 'descending' : 'ascending'); desc = !desc;", "   desc = !desc;"),
+    ), _d_sort_silent, "coluna que ordena sem expor o sentido (aria-sort)"),
+    Mutation("carrossel_mudo", frozenset({"4.1.3"}), ("carrossel", "slide", "anunc", "status"), _swap(('<div id="car-st" role="status"></div>', '<div id="car-st"></div>')), _d_carousel_silent, "carrossel que troca o slide sem avisar quem nao ve a tela"),
 )
 
 

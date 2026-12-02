@@ -19,7 +19,7 @@
 <li><details><summary>Estrutura</summary><ul><li><a href="titulos.html">Títulos</a></li><li><a href="listas.html">Listas</a></li><li><a href="links.html">Links</a></li><li><a href="botoes.html">Botões</a></li><li><a href="campos.html">Campos de formulário</a></li><li><a href="imagens.html">Imagens</a></li><li><a href="tabelas.html">Tabelas</a></li><li><a href="avisos.html">Avisos que aparecem sem recarregar</a></li></ul></details></li>
 <li><details><summary>CSS e AJAX</summary><ul><li><a href="css.html">CSS</a></li><li><a href="ajax.html">AJAX (conteúdo que chega depois)</a></li></ul></details></li>
 <li><details><summary>Comportamento</summary><ul><li><a href="dialogo.html">Diálogo (janela modal)</a></li><li><a href="acordeao.html">Acordeão (mostrar e ocultar)</a></li><li><a href="abas.html">Abas</a></li><li><a href="menu.html">Menu de ações</a></li><li><a href="combobox.html">Campo com lista de opções (combobox)</a></li><li><a href="erros-de-formulario.html">Erro de formulário</a></li><li><a href="mudanca-de-tela.html">Mudança de tela em aplicação de uma página só</a></li></ul></details></li>
-<li><details open><summary>Componentes</summary><ul><li><a href="carrossel.html">Carrossel</a></li><li><a href="dica.html">Dica (tooltip)</a></li><li><a href="lista-de-opcoes.html">Lista de opções (listbox)</a></li><li><a href="arvore.html">Árvore (tree view)</a></li><li><a href="tabela-ordenavel.html" aria-current="page">Tabela ordenável</a></li><li><a href="web-components.html">Web Components (elemento personalizado)</a></li><li><a href="chat-ia.html">Resposta de IA em streaming</a></li></ul></details></li>
+<li><details open><summary>Componentes</summary><ul><li><a href="carrossel.html">Carrossel</a></li><li><a href="dica.html">Dica (tooltip)</a></li><li><a href="lista-de-opcoes.html">Lista de opções (listbox)</a></li><li><a href="arvore.html">Árvore (tree view)</a></li><li><a href="tabela-ordenavel.html" aria-current="page">Tabela ordenável</a></li><li><a href="controle-deslizante.html">Controle deslizante</a></li><li><a href="web-components.html">Web Components (elemento personalizado)</a></li><li><a href="chat-ia.html">Resposta de IA em streaming</a></li></ul></details></li>
 <li><details><summary>Frameworks</summary><ul><li><a href="pilha-react.html">React</a></li><li><a href="pilha-vue.html">Vue</a></li><li><a href="pilha-svelte.html">Svelte</a></li><li><a href="pilha-angular.html">Angular</a></li></ul></details></li>
 <li><details><summary>Mobile (só código)</summary><ul><li><a href="android.html">Android (Jetpack Compose)</a></li><li><a href="ios.html">iOS (SwiftUI e UIKit)</a></li></ul></details></li>
 <li><details><summary>Documentos acessíveis</summary><ul><li><a href="documentos.html">Word, PDF e Excel</a></li></ul></details></li>
@@ -62,9 +62,10 @@
       - cell &quot;80&quot;</pre>
 <h3>O que o axe acha (medido)</h3>
 <p>O axe não achou nada neste exemplo. É um problema que só aparece olhando a árvore de acessibilidade ou ouvindo com o leitor de tela.</p>
-<h3>Comportamento com o teclado (sonda status_update, medido)</h3>
-<pre>NÃO cumpriu: o gatilho recebe o foco do teclado. Observado: nenhum elemento (corpo da pagina).
-não deu para medir: ativar o gatilho muda algo na tela. Observado: nada mudou na arvore nem em regioes vivas.</pre>
+<h3>Comportamento com o teclado (sonda sortable_table, medido)</h3>
+<pre>cumpriu: o controle fica dentro de um cabecalho de coluna (th ou columnheader) de uma tabela. Observado: no cabecalho: True; na tabela: True.
+NÃO cumpriu: o controle de ordenar e&#x27; um botao (button ou role=button), e nao o proprio cabecalho com um clique. Observado: th; botao: False.
+NÃO cumpriu: o controle recebe o foco do teclado. Observado: nenhum elemento (corpo da pagina).</pre>
 <h3>Código</h3>
 <p class="copiar-linha"><button type="button" class="botao" data-copiar="codigo-1" aria-label="Copiar código para a área de transferência: Cabeçalho clicável que só o mouse alcança">Copiar código para a área de transferência</button><span class="selo" aria-hidden="true" hidden>Código copiado</span></p>
 <pre id="codigo-1"><code>&lt;table&gt;&lt;caption&gt;Chás&lt;/caption&gt;&lt;thead&gt;&lt;tr&gt;&lt;th scope=&quot;col&quot;&gt;Nome&lt;/th&gt;&lt;th scope=&quot;col&quot; id=&quot;tab-ruim-preco&quot; style=&quot;cursor:pointer&quot;&gt;Preço&lt;/th&gt;&lt;/tr&gt;&lt;/thead&gt;&lt;tbody id=&quot;tab-ruim-corpo&quot;&gt;&lt;tr&gt;&lt;td&gt;Sencha&lt;/td&gt;&lt;td&gt;30&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;Matcha&lt;/td&gt;&lt;td&gt;50&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;Gyokuro&lt;/td&gt;&lt;td&gt;80&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;&lt;script&gt;document.getElementById(&#x27;tab-ruim-preco&#x27;).addEventListener(&#x27;click&#x27;,function(){var c=document.getElementById(&#x27;tab-ruim-corpo&#x27;);Array.prototype.slice.call(c.rows).reverse().forEach(function(r){c.appendChild(r);});});&lt;/script&gt;</code></pre>
@@ -95,17 +96,21 @@ não deu para medir: ativar o gatilho muda algo na tela. Observado: nada mudou n
 - status</pre>
 <h3>O que o axe acha (medido)</h3>
 <p>O axe não achou nenhuma violação (nível AA).</p>
-<h3>Comportamento com o teclado (sonda status_update, medido)</h3>
-<pre>cumpriu: o gatilho recebe o foco do teclado. Observado: button &#x27;Preço&#x27;.
-cumpriu: depois da mudanca o foco continua num elemento da pagina (nao cai no corpo). Observado: button &#x27;Preço&#x27;.
-cumpriu: a mudanca chega a quem nao a ve: regiao viva (status, alert, aria-live) ou foco movido para o novo conteudo. Observado: anuncios=[&#x27;Ordenado por Preço, decrescente&#x27;]; foco movido=False; conteudo novo na arvore=1 linhas.
-cumpriu: a regiao viva ja estava na pagina antes de o texto mudar (inserir regiao e texto juntos nao e confiavel). Observado: a regiao ja existia.</pre>
+<h3>Comportamento com o teclado (sonda sortable_table, medido)</h3>
+<pre>cumpriu: o controle fica dentro de um cabecalho de coluna (th ou columnheader) de uma tabela. Observado: no cabecalho: True; na tabela: True.
+cumpriu: o controle de ordenar e&#x27; um botao (button ou role=button), e nao o proprio cabecalho com um clique. Observado: button; botao: True.
+cumpriu: o controle recebe o foco do teclado. Observado: button &#x27;Preço&#x27;.
+cumpriu: depois de ativar, o cabecalho da coluna fica com aria-sort ascending ou descending. Observado: aria-sort: none -&gt; descending.
+cumpriu: so uma coluna fica com aria-sort ascending ou descending. Observado: colunas: [&#x27;Preço&#x27;].
+cumpriu: as linhas mudam de ordem. Observado: primeira linha: &#x27;Sencha30&#x27; -&gt; &#x27;Gyokuro80&#x27;.
+cumpriu: o foco continua no controle de ordenar (nao cai no corpo da pagina). Observado: button &#x27;Preço&#x27;.
+cumpriu: ativar de novo inverte o sentido (ascending &lt;-&gt; descending). Observado: aria-sort: descending -&gt; ascending.</pre>
 <h3>Código</h3>
 <p class="copiar-linha"><button type="button" class="botao" data-copiar="codigo-2" aria-label="Copiar código para a área de transferência: Botão no cabeçalho, aria-sort e aviso">Copiar código para a área de transferência</button><span class="selo" aria-hidden="true" hidden>Código copiado</span></p>
 <pre id="codigo-2"><code>&lt;table&gt;&lt;caption&gt;Chás&lt;/caption&gt;&lt;thead&gt;&lt;tr&gt;&lt;th scope=&quot;col&quot;&gt;Nome&lt;/th&gt;&lt;th scope=&quot;col&quot; id=&quot;tab-bom-th&quot; aria-sort=&quot;none&quot;&gt;&lt;button type=&quot;button&quot; id=&quot;tab-bom-preco&quot;&gt;Preço&lt;/button&gt;&lt;/th&gt;&lt;/tr&gt;&lt;/thead&gt;&lt;tbody id=&quot;tab-bom-corpo&quot;&gt;&lt;tr&gt;&lt;td&gt;Sencha&lt;/td&gt;&lt;td&gt;30&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;Matcha&lt;/td&gt;&lt;td&gt;50&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;Gyokuro&lt;/td&gt;&lt;td&gt;80&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;&lt;div role=&quot;status&quot; id=&quot;tab-bom-aviso&quot;&gt;&lt;/div&gt;&lt;script&gt;(function(){var d=true;document.getElementById(&#x27;tab-bom-preco&#x27;).addEventListener(&#x27;click&#x27;,function(){var c=document.getElementById(&#x27;tab-bom-corpo&#x27;);var l=Array.prototype.slice.call(c.rows).sort(function(a,b){return (a.cells[1].textContent-b.cells[1].textContent)*(d?-1:1);});l.forEach(function(r){c.appendChild(r);});document.getElementById(&#x27;tab-bom-th&#x27;).setAttribute(&#x27;aria-sort&#x27;,d?&#x27;descending&#x27;:&#x27;ascending&#x27;);document.getElementById(&#x27;tab-bom-aviso&#x27;).textContent=&#x27;Ordenado por Preço, &#x27;+(d?&#x27;decrescente&#x27;:&#x27;crescente&#x27;);d=!d;});})();&lt;/script&gt;</code></pre>
 <nav class="entre" aria-label="Entre os cenários">
 <a href="arvore.html">Anterior: Árvore (tree view)</a>
-<a href="web-components.html">Próximo: Web Components (elemento personalizado)</a>
+<a href="controle-deslizante.html">Próximo: Controle deslizante</a>
 </nav>
 </div>
 </main>

@@ -37,6 +37,9 @@ native `<dialog>` opened with `showModal()` is modal without `aria-modal`; what 
 | `listbox` | role, name, options, one Tab stop, arrows, Home/End, `aria-selected` | 2.1.1, 4.1.2 |
 | `tree` | role, name, `aria-expanded` on parents, one Tab stop, arrows, expand/collapse, Home/End | 2.1.1, 4.1.2 |
 | `tooltip` | appears on focus, tied by `aria-describedby`, Escape closes without moving focus | 1.4.13, 2.1.1, 4.1.2 |
+| `slider` | input range or role=slider: name, value and limits exposed, arrows, Home/End change the value | 2.1.1, 2.5.7, 4.1.2 |
+| `sortable_table` | a button inside the column header, `aria-sort` on one column that flips on a second activation, focus stays | 1.3.1, 2.1.1, 4.1.2 |
+| `carousel` | carousel and slides marked and named, named control, keyboard changes the slide, the change is announced | 1.3.1, 2.1.1, 4.1.2, 4.1.3 |
 | `route_change` | activates a link and measures title, focus and announcement of the new screen | 2.4.2, 2.4.3, 4.1.3 |
 
 The contract probes return `checks` with `expected`, `observed` and `met` (true, false, or null when it could not be

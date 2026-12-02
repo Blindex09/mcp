@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Controle deslizante | Leitor de tela: exemplos bons e ruins</title>
+<link rel="stylesheet" href="estilo.css">
+<script src="copiar.js" defer></script>
+</head>
+<body>
+<a class="pular" href="#conteudo">Pular para o conteúdo</a>
+<div id="aviso-copia" role="status" class="so-leitor"></div>
+<header>
+<div class="coluna">
+<p class="marca">Leitor de tela: exemplos bons e ruins</p>
+<nav aria-label="Cenários">
+<ul>
+<li><a href="index.html">Início</a></li>
+<li><details><summary>Estrutura</summary><ul><li><a href="titulos.html">Títulos</a></li><li><a href="listas.html">Listas</a></li><li><a href="links.html">Links</a></li><li><a href="botoes.html">Botões</a></li><li><a href="campos.html">Campos de formulário</a></li><li><a href="imagens.html">Imagens</a></li><li><a href="tabelas.html">Tabelas</a></li><li><a href="avisos.html">Avisos que aparecem sem recarregar</a></li></ul></details></li>
+<li><details><summary>CSS e AJAX</summary><ul><li><a href="css.html">CSS</a></li><li><a href="ajax.html">AJAX (conteúdo que chega depois)</a></li></ul></details></li>
+<li><details><summary>Comportamento</summary><ul><li><a href="dialogo.html">Diálogo (janela modal)</a></li><li><a href="acordeao.html">Acordeão (mostrar e ocultar)</a></li><li><a href="abas.html">Abas</a></li><li><a href="menu.html">Menu de ações</a></li><li><a href="combobox.html">Campo com lista de opções (combobox)</a></li><li><a href="erros-de-formulario.html">Erro de formulário</a></li><li><a href="mudanca-de-tela.html">Mudança de tela em aplicação de uma página só</a></li></ul></details></li>
+<li><details open><summary>Componentes</summary><ul><li><a href="carrossel.html">Carrossel</a></li><li><a href="dica.html">Dica (tooltip)</a></li><li><a href="lista-de-opcoes.html">Lista de opções (listbox)</a></li><li><a href="arvore.html">Árvore (tree view)</a></li><li><a href="tabela-ordenavel.html">Tabela ordenável</a></li><li><a href="controle-deslizante.html" aria-current="page">Controle deslizante</a></li><li><a href="web-components.html">Web Components (elemento personalizado)</a></li><li><a href="chat-ia.html">Resposta de IA em streaming</a></li></ul></details></li>
+<li><details><summary>Frameworks</summary><ul><li><a href="pilha-react.html">React</a></li><li><a href="pilha-vue.html">Vue</a></li><li><a href="pilha-svelte.html">Svelte</a></li><li><a href="pilha-angular.html">Angular</a></li></ul></details></li>
+<li><details><summary>Mobile (só código)</summary><ul><li><a href="android.html">Android (Jetpack Compose)</a></li><li><a href="ios.html">iOS (SwiftUI e UIKit)</a></li></ul></details></li>
+<li><details><summary>Documentos acessíveis</summary><ul><li><a href="documentos.html">Word, PDF e Excel</a></li></ul></details></li>
+</ul>
+</nav>
+</div>
+</header>
+<main id="conteudo" tabindex="-1">
+<div class="coluna">
+<h1>Controle deslizante</h1>
+<p>Um controle deslizante precisa ser um input range ou ter role slider, ter nome, expor valor atual e limites e responder às setas, a Home e a End. Arrastar com o mouse não basta: WCAG 2.5.7 pede uma alternativa sem arrastar.</p>
+<nav class="neste-texto" aria-labelledby="neste-texto"><h2 id="neste-texto">Nesta página</h2>
+<ol>
+<li><a href="#ex-1">Exemplo ruim: Barra que só o mouse move</a></li>
+<li><a href="#ex-2">Exemplo bom: Input range nativo com rótulo</a></li>
+</ol>
+</nav>
+<h2 id="ex-1"><span class="etiqueta t-ruim">Exemplo ruim:</span> Barra que só o mouse move</h2>
+<div class="exemplo exemplo-ruim" role="group" aria-label="Exemplo ao vivo, exemplo ruim: Barra que só o mouse move"><div id="vol-ruim" style="width:160px;height:24px;background:#ccc;cursor:pointer" onclick="this.style.background=&quot;#999&quot;"></div></div>
+<h3>Por quê</h3>
+<p>É uma div: o leitor de tela não sabe que é um controle deslizante, não há nome, valor nem limites, e o teclado não chega.</p>
+<h3>O que corrigir</h3>
+<p>Use input type=range com label, ou role slider com tabindex 0, aria-valuenow, aria-valuemin, aria-valuemax e as teclas de seta, Home e End.</p>
+<h3>O que o navegador entrega ao leitor de tela (medido)</h3>
+<pre></pre>
+<h3>O que o axe acha (medido)</h3>
+<p>O axe não achou nada neste exemplo. É um problema que só aparece olhando a árvore de acessibilidade ou ouvindo com o leitor de tela.</p>
+<h3>Comportamento com o teclado (sonda slider, medido)</h3>
+<pre>NÃO cumpriu: o elemento e&#x27; um input type=range ou tem role=slider. Observado: div sem papel slider.
+NÃO cumpriu: o controle tem nome (label, aria-label ou aria-labelledby). Observado: sem nome acessivel.
+NÃO cumpriu: o controle recebe o foco do teclado. Observado: nenhum elemento (corpo da pagina).
+NÃO cumpriu: o valor atual e os limites minimo e maximo estao expostos (nativo ou aria-valuenow, aria-valuemin, aria-valuemax). Observado: valor=None, min=None, max=None.</pre>
+<h3>Código</h3>
+<p class="copiar-linha"><button type="button" class="botao" data-copiar="codigo-1" aria-label="Copiar código para a área de transferência: Barra que só o mouse move">Copiar código para a área de transferência</button><span class="selo" aria-hidden="true" hidden>Código copiado</span></p>
+<pre id="codigo-1"><code>&lt;div id=&quot;vol-ruim&quot; style=&quot;width:160px;height:24px;background:#ccc;cursor:pointer&quot; onclick=&quot;this.style.background=&amp;quot;#999&amp;quot;&quot;&gt;&lt;/div&gt;</code></pre>
+<h2 id="ex-2"><span class="etiqueta t-bom">Exemplo bom:</span> Input range nativo com rótulo</h2>
+<div class="exemplo exemplo-bom" role="group" aria-label="Exemplo ao vivo, exemplo bom: Input range nativo com rótulo"><label for="vol-bom">Volume</label> <input type="range" id="vol-bom" min="0" max="10" value="5"></div>
+<h3>Por quê</h3>
+<p>O navegador entrega papel, nome, valor e limites, e as setas, Home e End funcionam sem código.</p>
+<h3>O que corrigir</h3>
+<p>Nada a corrigir.</p>
+<h3>O que o navegador entrega ao leitor de tela (medido)</h3>
+<pre>- text: Volume
+- slider &quot;Volume&quot;: &quot;5&quot;</pre>
+<h3>O que o axe acha (medido)</h3>
+<p>O axe não achou nenhuma violação (nível AA).</p>
+<h3>Comportamento com o teclado (sonda slider, medido)</h3>
+<pre>cumpriu: o elemento e&#x27; um input type=range ou tem role=slider. Observado: input role=slider.
+cumpriu: o controle tem nome (label, aria-label ou aria-labelledby). Observado: &#x27;Volume&#x27;.
+cumpriu: o controle recebe o foco do teclado. Observado: input &#x27;Volume&#x27;.
+cumpriu: o valor atual e os limites minimo e maximo estao expostos (nativo ou aria-valuenow, aria-valuemin, aria-valuemax). Observado: valor=5, min=0, max=10.
+cumpriu: Seta para a direita (ou para cima) aumenta o valor. Observado: 0 -&gt; 1.
+cumpriu: Seta para a esquerda (ou para baixo) diminui o valor. Observado: 1 -&gt; 0.
+cumpriu: Home vai ao valor minimo e End ao maximo. Observado: Home-&gt;0 (min 0), End-&gt;10 (max 10).</pre>
+<h3>Código</h3>
+<p class="copiar-linha"><button type="button" class="botao" data-copiar="codigo-2" aria-label="Copiar código para a área de transferência: Input range nativo com rótulo">Copiar código para a área de transferência</button><span class="selo" aria-hidden="true" hidden>Código copiado</span></p>
+<pre id="codigo-2"><code>&lt;label for=&quot;vol-bom&quot;&gt;Volume&lt;/label&gt; &lt;input type=&quot;range&quot; id=&quot;vol-bom&quot; min=&quot;0&quot; max=&quot;10&quot; value=&quot;5&quot;&gt;</code></pre>
+<nav class="entre" aria-label="Entre os cenários">
+<a href="tabela-ordenavel.html">Anterior: Tabela ordenável</a>
+<a href="web-components.html">Próximo: Web Components (elemento personalizado)</a>
+</nav>
+</div>
+</main>
+<footer>
+<div class="coluna">
+<p>Exemplos do projeto MCP de acessibilidade. Nos exemplos web, a árvore e o axe medem a página no Chromium. Na seção de documentos, as medidas inspecionam os arquivos DOCX e PDF. Nenhuma dessas medidas é captura da fala real. O resultado no leitor de tela varia com aplicativo, versão e configuração: compare no ambiente de destino.</p>
+</div>
+</footer>
+</body>
+</html>

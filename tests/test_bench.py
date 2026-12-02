@@ -25,5 +25,5 @@ async def test_facts_bench_toolset_beats_axe_alone_and_the_clean_page_raises_no_
     assert s["missed_by_everything"] == []
     assert s["toolset_recall"] == 1.0 and s["axe_recall"] < s["toolset_recall"]
     # o que so o comportamento e os fatos enxergam: controle so de mouse, titulos, alvo pequeno, armadilha, dialogo, estado e status
-    assert set(s["only_the_behavior_and_fact_tools_caught"]) >= {"div_vira_botao", "armadilha_teclado", "dialogo_sem_foco", "sem_estado_expandido", "status_mudo", "alvo_pequeno"}
+    assert set(s["only_the_behavior_and_fact_tools_caught"]) >= {"div_vira_botao", "armadilha_teclado", "dialogo_sem_foco", "sem_estado_expandido", "status_mudo", "alvo_pequeno", "slider_vira_div", "ordenacao_sem_aria_sort", "carrossel_mudo"}
     assert {"sem_alt", "sem_lang", "botao_sem_nome"}.isdisjoint(s["only_the_behavior_and_fact_tools_caught"])  # o axe tambem acha esses

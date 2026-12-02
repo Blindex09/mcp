@@ -317,7 +317,7 @@ GRUPOS: list[tuple[str, tuple[str, ...]]] = [
     ("Estrutura", ("titulos", "listas", "links", "botoes", "campos", "imagens", "tabelas", "avisos")),
     ("CSS e AJAX", ("css", "ajax")),
     ("Comportamento", ("dialogo", "acordeao", "abas", "menu", "combobox", "erros-de-formulario", "mudanca-de-tela")),
-    ("Componentes", ("carrossel", "dica", "lista-de-opcoes", "arvore", "tabela-ordenavel", "web-components", "chat-ia")),
+    ("Componentes", ("carrossel", "dica", "lista-de-opcoes", "arvore", "tabela-ordenavel", "controle-deslizante", "web-components", "chat-ia")),
     ("Frameworks", ("pilha-react", "pilha-vue", "pilha-svelte", "pilha-angular")),
     ("Mobile (só código)", ("android", "ios")),
     ("Documentos acessíveis", ("documentos",)),

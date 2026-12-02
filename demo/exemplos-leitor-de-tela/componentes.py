@@ -15,7 +15,7 @@ COMPONENTES: list[dict[str, Any]] = [
         "exemplos": [
             {
                 "tipo": "ruim", "titulo": "Setas sem nome e troca de slide calada",
-                "sonda": ("status_update", "css:#car-ruim-prox"),
+                "sonda": ("carousel", "css:#car-ruim-prox"),
                 "html": '<div id="car-ruim"><div class="slide-ruim">Slide 1: chá verde</div><div class="slide-ruim" hidden>Slide 2: chá preto</div><div class="slide-ruim" hidden>Slide 3: chá branco</div></div>'
                         '<button type="button" id="car-ruim-ant">&#9664;</button> <button type="button" id="car-ruim-prox">&#9654;</button>'
                         "<script>(function(){var s=Array.prototype.slice.call(document.querySelectorAll('#car-ruim .slide-ruim')),a=0;"
@@ -26,7 +26,7 @@ COMPONENTES: list[dict[str, Any]] = [
             },
             {
                 "tipo": "bom", "titulo": "Carrossel no padrão do APG, sem rotação automática",
-                "sonda": ("status_update", "css:#car-bom-prox"),
+                "sonda": ("carousel", "css:#car-bom-prox"),
                 "html": '<section aria-roledescription="carousel" aria-label="Chás em destaque"><div id="car-bom">'
                         '<div class="slide-bom" role="group" aria-roledescription="slide" aria-label="1 de 3">Slide 1: chá verde</div>'
                         '<div class="slide-bom" role="group" aria-roledescription="slide" aria-label="2 de 3" hidden>Slide 2: chá preto</div>'
@@ -148,7 +148,7 @@ COMPONENTES: list[dict[str, Any]] = [
         "exemplos": [
             {
                 "tipo": "ruim", "titulo": "Cabeçalho clicável que só o mouse alcança",
-                "sonda": ("status_update", "css:#tab-ruim-preco"),
+                "sonda": ("sortable_table", "css:#tab-ruim-preco"),
                 "html": '<table><caption>Chás</caption><thead><tr><th scope="col">Nome</th><th scope="col" id="tab-ruim-preco" style="cursor:pointer">Preço</th></tr></thead>'
                         '<tbody id="tab-ruim-corpo"><tr><td>Sencha</td><td>30</td></tr><tr><td>Matcha</td><td>50</td></tr><tr><td>Gyokuro</td><td>80</td></tr></tbody></table>'
                         "<script>document.getElementById('tab-ruim-preco').addEventListener('click',function(){var c=document.getElementById('tab-ruim-corpo');"
@@ -158,7 +158,7 @@ COMPONENTES: list[dict[str, Any]] = [
             },
             {
                 "tipo": "bom", "titulo": "Botão no cabeçalho, aria-sort e aviso",
-                "sonda": ("status_update", "css:#tab-bom-preco"),
+                "sonda": ("sortable_table", "css:#tab-bom-preco"),
                 "html": '<table><caption>Chás</caption><thead><tr><th scope="col">Nome</th><th scope="col" id="tab-bom-th" aria-sort="none"><button type="button" id="tab-bom-preco">Preço</button></th></tr></thead>'
                         '<tbody id="tab-bom-corpo"><tr><td>Sencha</td><td>30</td></tr><tr><td>Matcha</td><td>50</td></tr><tr><td>Gyokuro</td><td>80</td></tr></tbody></table><div role="status" id="tab-bom-aviso"></div>'
                         "<script>(function(){var d=true;document.getElementById('tab-bom-preco').addEventListener('click',function(){var c=document.getElementById('tab-bom-corpo');"
@@ -166,6 +166,27 @@ COMPONENTES: list[dict[str, Any]] = [
                         "document.getElementById('tab-bom-th').setAttribute('aria-sort',d?'descending':'ascending');"
                         "document.getElementById('tab-bom-aviso').textContent='Ordenado por Preço, '+(d?'decrescente':'crescente');d=!d;});})();</script>",
                 "porque": "O leitor de tela encontra o botão Preço, ouve a coluna ordenada pelo aria-sort e a região de status fala Ordenado por Preço, decrescente.",
+                "corrigir": "Nada a corrigir.",
+            },
+        ],
+    },
+    {
+        "slug": "controle-deslizante",
+        "nome": "Controle deslizante",
+        "resumo": "Um controle deslizante precisa ser um input range ou ter role slider, ter nome, expor valor atual e limites e responder às setas, a Home e a End. Arrastar com o mouse não basta: WCAG 2.5.7 pede uma alternativa sem arrastar.",
+        "exemplos": [
+            {
+                "tipo": "ruim", "titulo": "Barra que só o mouse move",
+                "sonda": ("slider", "css:#vol-ruim"),
+                "html": '<div id="vol-ruim" style="width:160px;height:24px;background:#ccc;cursor:pointer" onclick="this.style.background=&quot;#999&quot;"></div>',
+                "porque": "É uma div: o leitor de tela não sabe que é um controle deslizante, não há nome, valor nem limites, e o teclado não chega.",
+                "corrigir": "Use input type=range com label, ou role slider com tabindex 0, aria-valuenow, aria-valuemin, aria-valuemax e as teclas de seta, Home e End.",
+            },
+            {
+                "tipo": "bom", "titulo": "Input range nativo com rótulo",
+                "sonda": ("slider", "css:#vol-bom"),
+                "html": '<label for="vol-bom">Volume</label> <input type="range" id="vol-bom" min="0" max="10" value="5">',
+                "porque": "O navegador entrega papel, nome, valor e limites, e as setas, Home e End funcionam sem código.",
                 "corrigir": "Nada a corrigir.",
             },
         ],

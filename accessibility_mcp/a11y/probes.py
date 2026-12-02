@@ -596,6 +596,104 @@ async def tooltip(s: Any, target: str | None, container: str | None = None, max_
     return _report("tooltip", target, checks, {"tooltip": info}, "WAI-ARIA APG: padrao Tooltip e WCAG 1.4.13")
 
 
+async def slider(s: Any, target: str | None, container: str | None = None, max_stops: int = 0) -> dict[str, Any]:
+    """Controle deslizante (input range ou role=slider): APG Slider. O alvo e' o controle. Setas, Home/End e o valor exposto."""
+    loc, (trig_ident, f0) = await _focus_target(s, str(target))
+    info = await loc.evaluate(js.PROBE_SLIDER_JS)
+    limits = [info["now"], info["min"], info["max"]]
+    is_slider = info["role"] == "slider"
+    checks = [
+        _check("papel_slider", "o elemento e' um input type=range ou tem role=slider", f"{info['tag']} role={info['role']}" if is_slider else f"{info['tag']} sem papel slider", is_slider, ["4.1.2"]),
+        _check("tem_nome", "o controle tem nome (label, aria-label ou aria-labelledby)", repr(info["name"]) if info["name"] else "sem nome acessivel", bool(info["name"]), ["4.1.2", "1.3.1"]),
+        _check("recebe_foco", "o controle recebe o foco do teclado", _where(f0), trig_ident is not None and info["tabbable"], ["2.1.1"]),
+        _check("limites_expostos", "o valor atual e os limites minimo e maximo estao expostos (nativo ou aria-valuenow, aria-valuemin, aria-valuemax)", f"valor={info['now']}, min={info['min']}, max={info['max']}", all(v is not None for v in limits), ["4.1.2"]),
+    ]
+    if not is_slider or trig_ident is None or any(v is None for v in limits) or info["min"] == info["max"]:
+        return _report("slider", target, checks, {"slider": info}, "WAI-ARIA APG: padrao Slider")
+
+    async def value() -> Any:
+        return (await loc.evaluate(js.PROBE_SLIDER_JS))["now"]
+
+    await _key(s, "Home")
+    low = await value()
+    await _key(s, "ArrowRight")
+    up = await value()
+    checks.append(_check("seta_direita_aumenta", "Seta para a direita (ou para cima) aumenta o valor", f"{low} -> {up}", up is not None and low is not None and up > low, ["2.1.1", "2.5.7"]))
+    await _key(s, "ArrowLeft")
+    down = await value()
+    checks.append(_check("seta_esquerda_diminui", "Seta para a esquerda (ou para baixo) diminui o valor", f"{up} -> {down}", down is not None and up is not None and down < up, ["2.1.1", "2.5.7"]))
+    await _key(s, "End")
+    end = await value()
+    await _key(s, "Home")
+    home = await value()
+    checks.append(_check("home_e_end", "Home vai ao valor minimo e End ao maximo", f"Home->{home} (min {info['min']}), End->{end} (max {info['max']})", home == info["min"] and end == info["max"], ["2.1.1"]))
+    return _report("slider", target, checks, {"slider": info, "valuetext": info["valuetext"]}, "WAI-ARIA APG: padrao Slider e WCAG 2.5.7 (alternativa a arrastar)")
+
+
+async def sortable_table(s: Any, target: str | None, container: str | None = None, max_stops: int = 0) -> dict[str, Any]:
+    """Coluna ordenavel de uma tabela: APG Sortable Table. O alvo e' o controle de ordenar dentro do cabecalho."""
+    loc, (trig_ident, f0) = await _focus_target(s, str(target))
+    info = await loc.evaluate(js.PROBE_SORTABLE_JS)
+    checks = [
+        _check("dentro_do_cabecalho", "o controle fica dentro de um cabecalho de coluna (th ou columnheader) de uma tabela", f"no cabecalho: {info['in_header']}; na tabela: {info['in_table']}", bool(info["in_header"] and info["in_table"]), ["1.3.1"]),
+        _check("controle_e_botao", "o controle de ordenar e' um botao (button ou role=button), e nao o proprio cabecalho com um clique", f"{info['tag']}; botao: {info['is_button']}", info["is_button"], ["4.1.2", "2.1.1"]),
+        _check("recebe_foco", "o controle recebe o foco do teclado", _where(f0), trig_ident is not None and info["tabbable"], ["2.1.1"]),
+    ]
+    if not (info["in_header"] and info["in_table"] and info["is_button"]) or trig_ident is None:
+        return _report("sortable_table", target, checks, {"sortable": info}, "WAI-ARIA APG: padrao Sortable Table")
+    await _key(s, "Enter")
+    first = await loc.evaluate(js.PROBE_SORTABLE_JS)
+    _i, f1 = await _ident(s)
+    sorted_now = first["header_sort"] in ("ascending", "descending")
+    checks.append(_check("aria_sort_apos_ativar", "depois de ativar, o cabecalho da coluna fica com aria-sort ascending ou descending", f"aria-sort: {info['header_sort']} -> {first['header_sort']}", sorted_now, ["4.1.2"]))
+    checks.append(_check("so_uma_coluna_ordenada", "so uma coluna fica com aria-sort ascending ou descending", f"colunas: {first['sorted_columns']}", len(first["sorted_columns"]) == 1, ["4.1.2"]))
+    rows_changed = info["first_row"] != first["first_row"]
+    checks.append(_check("linhas_mudam", "as linhas mudam de ordem", f"primeira linha: {info['first_row']!r} -> {first['first_row']!r}", rows_changed if rows_changed or sorted_now else None, ["1.3.1"]))
+    checks.append(_check("foco_permanece", "o foco continua no controle de ordenar (nao cai no corpo da pagina)", _where(f1), f1 is not None, ["2.4.3"]))
+    await _key(s, "Enter")
+    second = await loc.evaluate(js.PROBE_SORTABLE_JS)
+    flipped = sorted_now and second["header_sort"] in ("ascending", "descending") and first["header_sort"] != second["header_sort"]
+    checks.append(_check("alterna_sentido", "ativar de novo inverte o sentido (ascending <-> descending)", f"aria-sort: {first['header_sort']} -> {second['header_sort']}", flipped, ["4.1.2"]))
+    return _report("sortable_table", target, checks, {"sortable": info, "after_first_activation": first}, "WAI-ARIA APG: padrao Sortable Table")
+
+
+CAROUSEL_BUTTONS_JS = (
+    "(el) => { const box = el.closest('[aria-roledescription=carousel]') || el.closest('[role=region],[role=group],section') || el.parentElement; "
+    "return box ? Array.from(box.querySelectorAll('button,[role=button]')).map((b) => (b.getAttribute('aria-label') || b.textContent || '').trim().slice(0, 40)) : []; }"
+)
+
+
+async def carousel(s: Any, target: str | None, container: str | None = None, max_stops: int = 0) -> dict[str, Any]:
+    """Carrossel: APG Carousel. O alvo e' o controle de proximo (ou anterior) slide. Marcacao, nomes, troca de slide e anuncio."""
+    loc, (trig_ident, f0) = await _focus_target(s, str(target))
+    info = await loc.evaluate(js.PROBE_CAROUSEL_JS)
+    slides = info["slides"]
+    marked = bool(info["container"] and info["roledescription"] == "carousel" and info["role"] in ("region", "group", "region (section)"))
+    checks = [
+        _check("conjunto_marcado", 'o conjunto tem aria-roledescription="carousel" e role region ou group', f"container: {info['container']}; roledescription={info['roledescription']!r}; role={info['role']}", marked, ["1.3.1", "4.1.2"]),
+        _check("conjunto_com_nome", "o conjunto tem nome acessivel", repr(info["name"]) if info["name"] else "sem nome acessivel", bool(info["name"]), ["4.1.2"]),
+        _check("slides_marcados", 'cada slide tem role=group, aria-roledescription="slide" e um nome (por exemplo "2 de 5")', f"{len(slides)} slides; completos: {sum(1 for x in slides if x['role'] == 'group' and x['name'])}", len(slides) >= 2 and all(x["role"] == "group" and x["name"] for x in slides), ["1.3.1", "4.1.2"]),
+        _check("controle_tem_nome", "o controle tem nome (se o nome diz o que ele faz e' julgamento do modelo, pelo nome observado)", repr(info["control_name"]) if info["control_name"] else "sem nome acessivel", bool(info["control_name"]), ["4.1.2", "2.4.6"]),
+        _check("recebe_foco", "o controle recebe o foco do teclado", _where(f0), trig_ident is not None, ["2.1.1"]),
+    ]
+    facts: dict[str, Any] = {"carousel": info, "rotation_note": "esta sonda nao mede rotacao automatica; se ela existe, o modelo confere o botao de pausa (WCAG 2.2.2) e prefers-reduced-motion nas folhas de estilo"}
+    if trig_ident is None:
+        return _report("carousel", target, checks, facts, "WAI-ARIA APG: padrao Carousel e WCAG 2.2.2")
+    await s._live_new()
+    await _key(s, "Enter")
+    live = await s._live_new()
+    after = await loc.evaluate(js.PROBE_CAROUSEL_JS)
+    ident1, f1 = await _ident(s)
+    changed = after["visible"] != info["visible"]
+    checks.append(_check("ativar_troca_o_slide", "ativar o controle pelo teclado troca o slide visivel", f"{info['visible']!r} -> {after['visible']!r}", True if changed else None, ["2.1.1"]))
+    if changed:
+        heard = bool(live) or (f1 is not None and ident1 != trig_ident)
+        checks.append(_check("troca_anunciada", "a troca chega a quem nao ve a tela: regiao viva ou foco movido", f"anuncios={[a['text'][:40] for a in live][:3]}; foco mudou={ident1 != trig_ident}", heard, ["4.1.3"]))
+        checks.append(_check("foco_nao_se_perde", "o foco continua num elemento da pagina", _where(f1), f1 is not None, ["2.4.3"]))
+    facts["buttons_in_carousel"] = await loc.evaluate(CAROUSEL_BUTTONS_JS)
+    return _report("carousel", target, checks, facts, "WAI-ARIA APG: padrao Carousel e WCAG 2.2.2")
+
+
 ProbeFn = Callable[..., Awaitable[dict[str, Any]]]
 
 # kind -> (funcao, precisa de alvo, o que mede)
@@ -612,6 +710,9 @@ PROBES: dict[str, tuple[ProbeFn, bool, str]] = {
     "listbox": (listbox, True, "contrato APG de lista de opcoes (role=listbox): nome, opcoes, uma parada de Tab, setas, Home/End e selecao exposta (alvo = a lista ou uma opcao)"),
     "tree": (tree, True, "contrato APG de arvore (role=tree): itens, estado aberto/fechado, setas para andar/expandir/recolher, Home/End (alvo = a arvore ou um item)"),
     "tooltip": (tooltip, True, "contrato APG de dica (role=tooltip): aparece no foco, ligada por aria-describedby e Escape fecha sem tirar o foco (alvo = o controle)"),
+    "slider": (slider, True, "contrato APG de controle deslizante (input range ou role=slider): papel, nome, limites expostos, setas, Home/End (alvo = o controle)"),
+    "sortable_table": (sortable_table, True, "contrato APG de coluna ordenavel: botao dentro do cabecalho, aria-sort em so uma coluna, foco que fica, sentido que inverte (alvo = o botao de ordenar)"),
+    "carousel": (carousel, True, "contrato APG de carrossel: conjunto, slides e controles marcados e com nome, troca de slide pelo teclado e anuncio da troca (alvo = o controle de proximo ou anterior)"),
     "status_update": (status_update, True, "ativa um botao e mede se a mudanca (salvou, N resultados, carregando) chega a quem nao ve a tela: regiao viva ja existente ou foco movido (alvo = o botao)"),
     "route_change": (route_change, True, "ativa um link/botao e mede titulo, foco e anuncio da nova tela (alvo = o link)"),
 }

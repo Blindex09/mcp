@@ -89,7 +89,7 @@ async def check_page(
             "probes": results,
             "approvals_pending_dropped": session.pending_approvals(),
             "not_verified": coverage.get("gaps", []) + ["leitor de tela real", "dispositivo real", "fluxos que mudam dados (retidos, nada foi enviado)"],
-            "next_step": "para provar um componente use probes=[{\"kind\": \"dialog\"|\"disclosure\"|\"menu\"|\"tabs\"|\"combobox\"|\"listbox\"|\"tree\"|\"tooltip\"|\"form_errors\"|\"status_update\"|\"route_change\", \"target\": \"css:<seletor de elements>\"}] numa nova chamada",
+            "next_step": "para provar um componente use probes=[{\"kind\": \"dialog\"|\"disclosure\"|\"menu\"|\"tabs\"|\"combobox\"|\"listbox\"|\"tree\"|\"tooltip\"|\"slider\"|\"sortable_table\"|\"carousel\"|\"form_errors\"|\"status_update\"|\"route_change\", \"target\": \"css:<seletor de elements>\"}] numa nova chamada",
             "note": "fatos medidos; o que cada elemento e' e se um desvio e' defeito e' julgamento de quem chama",
         }
     finally:

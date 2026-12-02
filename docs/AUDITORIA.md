@@ -131,3 +131,17 @@ Segunda causa, separada: avisos "Library stubs not installed for openpyxl..." (i
 
 Verificação: com o cache limpo e types-openpyxl instalado, mypy passou em 46 arquivos. Nenhuma mudança de código, de guia ou de ferramenta.
 
+02/12/2026 — Skill no Claude Code, três sondas novas, bancada ampliada e design_impact obrigatório
+
+Skill: o SKILL.md do servidor, com os guias, exemplos e scripts, foi instalado como skill do Claude Code (web-accessibility, em ~/.claude/skills). O comando para instalar ou atualizar está no README. A skill ensina o método; as medições vêm do servidor MCP conectado. O índice de ferramentas (a11y_find_tools) lista todas as ferramentas na própria descrição, e uma busca sem resultado devolve o índice inteiro.
+
+Sondas novas em a11y_probe: slider (input range ou role=slider: nome, limites, setas, Home e End), sortable_table (botão no cabeçalho, aria-sort em uma só coluna, foco que fica, sentido que inverte) e carousel (marcação do conjunto e dos slides, nome do controle, troca de slide pelo teclado, troca anunciada). Cada uma nasce com um par bom e ruim em tests/test_probes.py e no site de exemplos (nova página controle-deslizante; carrossel e tabela ordenável passam a usar as sondas dedicadas). Os guias component-behavior-matrix e wcag-evidence-and-probes, o SKILL.md, o README e as listas de tipos de sonda foram atualizados. A sonda de carrossel NÃO mede rotação automática: o botão de pausa e prefers-reduced-motion continuam por conta do modelo.
+
+Bancada (bench): a página boa ganhou controle deslizante, tabela ordenável e carrossel, e a bancada passou de 17 para 20 defeitos plantados (slider_vira_div, ordenacao_sem_aria_sort, carrossel_mudo). Resultado: o conjunto de ferramentas acha 20 de 20, o axe sozinho acha 8 de 20 (0,4), sem alarme falso na página boa. Vale só para defeitos plantados por quem escreveu a bancada.
+
+Fluxo de revisão: o prompt a11y_review passa a mandar chamar a11y_coverage e a11y_lint_report antes de fechar o relatório.
+
+a11y_finding passa a recusar um achado que traga correção (fixed_code ou from_patches) sem design_impact. Quem decide se a correção é visível continua sendo o modelo; o servidor só exige que ele diga (Nenhum ou Visual mínimo: ...), e não consegue pegar um Nenhum falso.
+
+Não feito: leitores de tela de outras plataformas (VoiceOver, TalkBack) seguem sem executor aqui e continuam lacuna declarada; o servidor continua sem medir rotação automática de carrossel.
+

@@ -111,6 +111,24 @@ You MAY NOT claim from this server alone:
 | `page_map` counted the paragraph of a closed `<details>` in the reading order | it has a rectangle but is not rendered | visibility uses `checkVisibility()` |
 | Reading a file and concluding what a voice says | the configured voice did not exist on that machine | speech claims come from running the screen reader, not from reading config |
 
+## 5b. What measuring six real sites showed (2026-12-02, Chromium, no screen reader)
+
+Sites: the W3C "Before and After" demo (inaccessible and accessible home pages), Deque Mars, GOV.UK, WebAIM, Portuguese Wikipedia. Ground truth for the
+inaccessible W3C page is its own report, which fails 19 A/AA criteria. Tools run: `a11y_check_page`, `a11y_audit` (axe), `a11y_page_map`, `a11y_stress`, `a11y_tab_order`.
+
+- What the facts exposed on the inaccessible W3C page: 7 of the 19 failing criteria (1.1.1 images without alt, 1.3.1 ten tables with zero header cells, 1.4.3 contrast,
+  2.4.4 links without a name, 3.1.1 no lang, 3.3.2 and 4.1.2 a select without a name). The other 12 (1.3.2, 1.4.1, 1.4.5, 2.1.1, 2.4.1, 2.4.2, 2.4.6, 2.4.7, 3.2.1, 3.2.2, 3.2.4, 4.1.1)
+  came out of no fact in this round: they need you to judge with probes, or have no measure. Fourteen Tab stops against 57 on the accessible twin is a hint about 2.1.1, not proof.
+- No false alarm on the pages that should be clean: axe reported zero violations on GOV.UK and WebAIM, and on the accessible W3C twin only `target-size` (a WCAG 2.2 criterion the 2.0 demo never claimed).
+- Numbers that look like findings and are not:
+  - `reading_order_inverted_pairs` does not separate good from bad (374 on the inaccessible page, 295 on the accessible one, 559 on GOV.UK, 19904 on Wikipedia). Never cite it alone.
+  - `target_size` "smaller than 24px" is not a failure: GOV.UK has 71 small targets and 0 failures after the spacing exception; Wikipedia has 210 small and 75 failures. Cite only the failures.
+  - `focus_style` with outline none and no shadow on 45 of 46 stops of WebAIM is NOT proof of a missing focus indicator: the site draws the ring with a script-driven element, and a real Tab with a pixel
+    comparison showed the indicator. Conclude 2.4.7 only from a real Tab (`a11y_screenshot` or the pixel check), never from computed style alone.
+- Two defects of this MCP found this way and fixed: the Tab stop name ignored the name that comes from a child image alt, `aria-labelledby` and an SVG title (WebAIM and Wikipedia logo links showed an empty name),
+  and `fields_without_any_name` counted an `input type=image` with alt as unnamed. Both have regression tests. The same lesson as section 5: before writing "link without a name", confirm with the element list or `a11y_aria_snapshot`.
+- Not measured: the real NVDA speech (the VM agent answered but its token was not available in this session), VoiceOver, TalkBack, authenticated flows. Six sites are a small sample, not a recall rate.
+
 ## 6. Working ON the MCP (maintainers, human or AI)
 
 - Rules: `CLAUDE.md` and `.claude/rules/`. Judgment is the model's; measurement and limits are the server's. No fixed time cut

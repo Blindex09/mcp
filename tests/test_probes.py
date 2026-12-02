@@ -499,3 +499,15 @@ async def test_carousel_probe_rejects_an_unmarked_silent_carousel_with_an_unname
     checks = met(result)
     assert checks["conjunto_marcado"] is False and checks["slides_marcados"] is False and checks["controle_tem_nome"] is False
     assert checks["troca_anunciada"] is False
+
+
+async def test_tab_walk_names_come_from_the_accessible_name_not_only_from_attributes():
+    """Achado em sites reais (WebAIM, Wikipedia): link cujo nome vem do alt de uma imagem filha aparecia sem nome na varredura de Tab."""
+    html = (
+        '<a href="/a"><img src="x.png" alt="Logo da loja"></a>'
+        '<span id="rotulo">Salvar rascunho</span><button aria-labelledby="rotulo">?</button>'
+        '<a href="/c"><svg width="10" height="10"><title>Carrinho</title></svg></a>'
+        '<a href="/d"><img src="y.png" alt=""></a>'
+    )
+    result = await probe(html, "tab_walk")
+    assert [s["name"] for s in result["stops"]] == ["Logo da loja", "Salvar rascunho", "Carrinho", ""]

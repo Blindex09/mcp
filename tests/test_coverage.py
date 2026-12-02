@@ -299,3 +299,19 @@ async def test_reading_order_ignores_the_content_of_a_closed_details():
     ordem = mapa["main"]["reading_order"]
     # h1, summary, h2 e o paragrafo de depois: o paragrafo do <details> fechado nao e renderizado e nao entra na comparacao
     assert ordem["items_compared"] == 4 and ordem["inverted_pairs"] == 0, ordem
+
+
+async def test_page_map_counts_image_input_and_title_as_named_fields():
+    """Achado em site real (WebAIM): input type=image com alt era contado como campo sem nome, embora o nome acessivel exista."""
+    html = (
+        '<!doctype html><html lang="pt"><head><title>t</title></head><body>'
+        '<input type="image" src="x.svg" alt="Enviar busca"><input type="text" title="Endereco do site"><input type="text">'
+        '</body></html>'
+    )
+    await SESSION.open(None, html)
+    try:
+        m = await SESSION.page_map()
+    finally:
+        await SESSION.close()
+    assert m["main"]["forms"]["fields_total"] == 3
+    assert m["main"]["forms"]["fields_without_any_name"] == 1

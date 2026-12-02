@@ -69,6 +69,7 @@
   const fieldOf = (e) => ({tag: tag(e), type: e.getAttribute('type'), name: e.getAttribute('name'), id: e.id || null,
     label: e.labels && e.labels.length ? clean(Array.from(e.labels).map(l => l.textContent).join(' ')).slice(0, 60) : null,
     aria_label: e.getAttribute('aria-label'), labelledby: clean(byId(e, e.getAttribute('aria-labelledby')).map(x => x.textContent).join(' ')) || null,
+    title: e.getAttribute('title'), alt: e.getAttribute('type') === 'image' ? e.getAttribute('alt') : null,
     placeholder: e.getAttribute('placeholder'), autocomplete: e.getAttribute('autocomplete'), required: e.required === true || e.getAttribute('aria-required') === 'true',
     invalid: e.getAttribute('aria-invalid'), describedby: clean(byId(e, e.getAttribute('aria-describedby')).map(x => x.textContent).join(' ')).slice(0, 80) || null,
     fieldset_legend: e.closest('fieldset') && e.closest('fieldset').querySelector('legend') ? clean(e.closest('fieldset').querySelector('legend').textContent) : null});
@@ -76,7 +77,7 @@
   const forms = q('form,[role=form]').map(f => ({name: nameOf(f) || f.id || null, method: f.getAttribute('method'), fields: Array.from(f.querySelectorAll(fieldSel)).map(fieldOf)}));
   const outside = q(fieldSel).filter(e => !e.closest('form,[role=form]')).map(fieldOf);
   const formInfo = {forms: forms, fields_outside_forms: outside, fields_total: q(fieldSel).length,
-    fields_without_any_name: q(fieldSel).map(fieldOf).filter(f => !f.label && !f.aria_label && !f.labelledby).length};
+    fields_without_any_name: q(fieldSel).map(fieldOf).filter(f => !f.label && !f.aria_label && !f.labelledby && !f.title && !f.alt).length};
 
   // --- tabelas
   const tables = cap(q('table').map(t => ({caption: t.caption ? clean(t.caption.textContent).slice(0, 60) : null, aria_label: nameOf(t), role: t.getAttribute('role'),

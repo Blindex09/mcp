@@ -33,7 +33,7 @@ def _brief(element: dict[str, Any]) -> dict[str, Any]:
     return {
         "css": element.get("css"), "tag": element.get("tag"), "role": computed.get("role") or element.get("role_attr"), "name": computed.get("name"),
         "text": element.get("text"), "clickable": element.get("clickable"), "focusable": element.get("focusable"), "actionable": element.get("actionable"),
-        "expanded": states.get("expanded"), "haspopup": states.get("haspopup"), "in_shadow": (element.get("where") or {}).get("in_shadow"),
+        "expanded": states.get("expanded"), "haspopup": states.get("haspopup"), "in_shadow": (element.get("where") or {}).get("in_shadow"), "visible": element.get("visible"),
     }
 
 

@@ -116,7 +116,7 @@ You MAY NOT claim from this server alone:
 Sites: the W3C "Before and After" demo (inaccessible and accessible home pages), Deque Mars, GOV.UK, WebAIM, Portuguese Wikipedia. Ground truth for the
 inaccessible W3C page is its own report, which fails 19 A/AA criteria. Tools run: `a11y_check_page`, `a11y_audit` (axe), `a11y_page_map`, `a11y_stress`, `a11y_tab_order`.
 
-- What the facts exposed on the inaccessible W3C page: 7 of the 19 failing criteria (1.1.1 images without alt, 1.3.1 ten tables with zero header cells, 1.4.3 contrast,
+- What the facts exposed on the inaccessible W3C page: 7 of the 19 failing criteria (1.1.1 images without alt, 1.3.1 only as a hint (ten tables with zero header cells that the real NVDA ignores as layout tables, so that fact alone is not a user-facing failure), 1.4.3 contrast,
   2.4.4 links without a name, 3.1.1 no lang, 3.3.2 and 4.1.2 a select without a name). The other 12 (1.3.2, 1.4.1, 1.4.5, 2.1.1, 2.4.1, 2.4.2, 2.4.6, 2.4.7, 3.2.1, 3.2.2, 3.2.4, 4.1.1)
   came out of no fact in this round: they need you to judge with probes, or have no measure. Fourteen Tab stops against 57 on the accessible twin is a hint about 2.1.1, not proof.
 - No false alarm on the pages that should be clean: axe reported zero violations on GOV.UK and WebAIM, and on the accessible W3C twin only `target-size` (a WCAG 2.2 criterion the 2.0 demo never claimed).
@@ -125,9 +125,18 @@ inaccessible W3C page is its own report, which fails 19 A/AA criteria. Tools run
   - `target_size` "smaller than 24px" is not a failure: GOV.UK has 71 small targets and 0 failures after the spacing exception; Wikipedia has 210 small and 75 failures. Cite only the failures.
   - `focus_style` with outline none and no shadow on 45 of 46 stops of WebAIM is NOT proof of a missing focus indicator: the site draws the ring with a script-driven element, and a real Tab with a pixel
     comparison showed the indicator. Conclude 2.4.7 only from a real Tab (`a11y_screenshot` or the pixel check), never from computed style alone.
+- Reading the code is what exposed three criteria no fact had flagged on the inaccessible W3C page: `href="javascript:..."` with `onfocus="blur();"` on the navigation links (2.1.1 and 2.4.7: focus is thrown away, which is why Tab
+  finds 14 stops against 57 on the accessible twin, while the real NVDA still reaches them with K), and `onchange="location.href = this.value"` on an unlabeled select (3.2.2 and 4.1.2). Run `a11y_inspect` (listeners, attributes, accessibility entry) on every element
+  whose behaviour the facts cannot explain, before deciding.
+- Tree name and speech can differ: the navigation images have an empty name in the accessibility tree, and the real NVDA says "nav home, unlabeled graphic, link" (it falls back to the image `name` attribute). Quote the tree name as the tree name and the speech as the speech.
+- `clickable` with `focusable` false was reported for items of closed menus on Wikipedia (40) and Deque Mars (15); they are `visibility:hidden`. The element facts now carry `visible`: discard `visible: false` before calling anything a keyboard failure.
+- Noise: the first Tab stop of every real NVDA run begins with "A 11y Nvda <hash>, documento", the title of the VM agent's own window. It is not the page.
 - Two defects of this MCP found this way and fixed: the Tab stop name ignored the name that comes from a child image alt, `aria-labelledby` and an SVG title (WebAIM and Wikipedia logo links showed an empty name),
   and `fields_without_any_name` counted an `input type=image` with alt as unnamed. Both have regression tests. The same lesson as section 5: before writing "link without a name", confirm with the element list or `a11y_aria_snapshot`.
-- Not measured: the real NVDA speech (the VM agent answered but its token was not available in this session), VoiceOver, TalkBack, authenticated flows. Six sites are a small sample, not a recall rate.
+- Real NVDA, six sites, fixed route plus an open session with extra keys (VM, 2026-12-02): Tab, Down Arrow and H, D, K, F, B, L, T, G worked everywhere; U, V, I and M answered "not supported in this document", so do not plan around them.
+  The result of a quick key depends on where the virtual cursor already is ("no next level 1 heading" after moving past it is not proof there is none): go back with the Shift variant before concluding. Unlabeled selects are spoken as the value alone
+  ("combobox, collapsed, 12 pm", "Adult (26+)" on Deque Mars), which is what 3.3.2 and 4.1.2 mean for the person. A `C` key on the inaccessible W3C page spoke the logo text instead of the select: treat an unexpected answer as unexplained, not as a finding.
+- Not measured: VoiceOver, TalkBack and authenticated flows. Six sites are a small sample, not a recall rate.
 
 ## 6. Working ON the MCP (maintainers, human or AI)
 

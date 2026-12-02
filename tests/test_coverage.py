@@ -315,3 +315,20 @@ async def test_page_map_counts_image_input_and_title_as_named_fields():
         await SESSION.close()
     assert m["main"]["forms"]["fields_total"] == 3
     assert m["main"]["forms"]["fields_without_any_name"] == 1
+
+
+async def test_dossier_says_whether_each_element_is_visible():
+    """Achado na Wikipedia e no Deque Mars: itens de menu fechado (visibility:hidden) apareciam como clicaveis sem foco, igual a um defeito de teclado."""
+    html = (
+        '<!doctype html><html lang="pt"><head><title>t</title></head><body>'
+        '<div id="a" onclick="void 0" style="width:50px;height:20px">visivel</div>'
+        '<div id="b" onclick="void 0" style="width:50px;height:20px;visibility:hidden">menu fechado</div>'
+        '</body></html>'
+    )
+    await SESSION.open(None, html)
+    try:
+        d = await SESSION.dossier()
+    finally:
+        await SESSION.close()
+    visible = {e["css"]: e["visible"] for e in d["elements"]}
+    assert visible["#a"] is True and visible["#b"] is False

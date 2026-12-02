@@ -611,7 +611,7 @@ def register_ux(mcp: Any) -> None:
             M frames, O embedded objects, N non-linked text, A annotations, W spelling errors.
             Containers (the hierarchy): `,` moves PAST THE END of the current container (list, table...), Shift+`,` moves to its START.
             Table cells: T jumps to the next table (Shift+T back); then ArrowDown / ArrowUp inside it make NVDA say 'row N, column M' and the cell text (confirmed on the real NVDA). Ctrl+Alt+Arrow keys are mapped but were NOT confirmed on the real NVDA in the VM: Edge received them instead (e.g. 'cannot go forward') and focus left the page, which makes the agent's window guard abort the session; avoid them or expect to reopen the session.
-            U / V (unvisited / visited links): the real NVDA answers 'not supported in this document' in Edge, so do not rely on them.
+            U / V (unvisited / visited links), I (list items) and M (frames): the real NVDA answers 'not supported in this document' in Edge (U, V, I and M confirmed on 2026-12-02), so do not rely on them.
             Plain keys: ArrowDown, ArrowUp, ArrowLeft, ArrowRight, Enter, Space, Escape, Home, End, PageUp, PageDown, Alt+ArrowDown.
             Focus order: use action=tab (forward) and action=tab with reverse=True (Shift+Tab) and compare the two walks.
           - wait: wait `wait_ms` ms (50 to 30000) for AJAX, dynamic DOM updates, toast alerts or live regions to settle.
